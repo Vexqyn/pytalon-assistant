@@ -12,6 +12,11 @@ use super::menu::show_topic_menu;
 
 /// Print Pytalon's introduction — only place this text lives.
 pub fn print_introduction() {
+    // Leave a blank line so the banner is not glued to the shell's own output
+    // (for example cargo's "Running `target\debug\pytalon.exe`" line).
+    if console::is_interactive() {
+        console::say("");
+    }
     console::say(&format!(
         "{}, version {}, category: {}. \n{}",
         NAME, VERSION, CATEGORY, DESCRIPTION

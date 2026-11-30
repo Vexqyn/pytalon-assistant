@@ -161,6 +161,11 @@ pub fn save_history() {
     });
 }
 
+/// True when a person is typing at a terminal (not a piped script).
+pub fn is_interactive() -> bool {
+    CONSOLE.with(|console| console.borrow().interactive)
+}
+
 /// Print one line.
 pub fn say(text: &str) {
     println!("{}", text);
