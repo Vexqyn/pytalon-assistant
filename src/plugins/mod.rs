@@ -5,7 +5,7 @@
 
 pub mod python_fundamentals;
 
-use crate::static_database::practice_specs::PracticeSpec;
+use crate::static_database::task_specs::PracticeSpec;
 
 /// One teachable topic a plugin offers.
 #[derive(Clone, Copy)]

@@ -3,7 +3,7 @@
 //! Each section offers numbered parts, a full run, a review prompt for parts
 //! already seen, and one practice session at the end.
 
-use crate::app::practice::offer_practice;
+use crate::app::interactive::offer_practice;
 use crate::app::reply::print_global_separator;
 use crate::assistant::{get_global_menu_choice, get_global_valid_input};
 use crate::console;

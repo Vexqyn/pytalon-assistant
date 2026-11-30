@@ -1,8 +1,0 @@
-teach me data types
-yes
-yes
-age = 1
-print(type(age))
-DONE
-no
-exit

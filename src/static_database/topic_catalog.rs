@@ -1,6 +1,6 @@
 //! Static data ported from `static_database/topic_catalog.py`.
 //!
-//! Contents match the Python 2.3 database exactly. The sets are ported whole,
+//! Contents match the Python 2.3.01 database exactly. The sets are ported whole,
 //! including ones the engine does not read yet, so the data stays comparable to
 //! the reference the Rust port was verified against.
 #![allow(clippy::all, dead_code)]

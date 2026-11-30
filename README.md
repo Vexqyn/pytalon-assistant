@@ -8,7 +8,7 @@
 ---
 
 <p align="center">
-  <a href="https://github.com/Vexqyn/pytalon-assistant"><img src="https://img.shields.io/badge/Pytalon-2.3.1-brightgreen?style=for-the-badge" alt="Pytalon 2.3.1"></a>
+  <a href="https://github.com/Vexqyn/pytalon-assistant"><img src="https://img.shields.io/badge/Pytalon-2.3.01-brightgreen?style=for-the-badge" alt="Pytalon 2.3.01"></a>
   <img src="https://img.shields.io/badge/Rust-native%20Rust-orange?style=for-the-badge" alt="Native Rust">
   <img src="https://img.shields.io/badge/Runtime-single%20binary-success?style=for-the-badge" alt="Single native binary">
   <img src="https://img.shields.io/badge/Interface-console-lightgrey?style=for-the-badge" alt="Console interface">
@@ -59,19 +59,17 @@ We also aim to introduce a flexible plugin architecture that allows users to cus
 
 This is a significant undertaking, and the journey won't happen overnight.
 
-### 📦 The First Rust Release: Pytalon 2.3.1
+### 📦 The First Native Rust Build: Pytalon 2.3.01
 
-**Pytalon 2.3 was the final Python implementation.** It stays in the repository history as the reference the Rust port was verified against, byte for byte.
+**Pytalon 2.3.01 is the current development version of Pytalon**, developed entirely in native Rust, and it is what this repository now ships. It is a development-phase build, not a stable release.
 
-**Pytalon 2.3.1 is the first version of Pytalon developed entirely in native Rust**, and it is what this repository now ships.
+The final Python implementation stays in the repository history as the reference the Rust port was verified against, byte for byte.
 
 It introduces the foundation for the new Rust architecture and establishes the groundwork for the future capabilities we envision for Pytalon.
 
-This release represents the first major milestone in our transition from Python to Rust.
+This build represents the first major milestone in our transition from Python to Rust.
 
-**Pytalon 2.3 — The Python Era.**
-
-**Pytalon 2.3.1 — The Beginning of the Native Rust Era.** 🦀
+**Pytalon 2.3.01 — Native Rust Development Phase.** 🦀
 
 But every great project has a moment when its future changes direction.
 
@@ -124,7 +122,7 @@ In short: **the engine is the product, and the domain is yours to choose.** 🛠
 
 Pytalon is a native Rust program with a deliberately small set of crates: `rustpython` (the embedded Python runtime the practice plugin uses), `rustyline` (line editing, completion and history), `serde_json`, `chrono`, `regex`, `crc32fast` and `indexmap`. There is no interpreter to install and no package manager step.
 
-The engine is made from explicit rules, curated patterns, and compile-time data tables. The text-similarity helper is a hand-ported equivalent of Python's `difflib.SequenceMatcher`, so matching and scoring behave exactly as they did in 2.3.
+The engine is made from explicit rules, curated patterns, and compile-time data tables. The text-similarity helper is a hand-ported equivalent of Python's `difflib.SequenceMatcher`, so matching and scoring behave exactly as they did in 2.3.01.
 
 The implementation is local and console-based. Its modules and configuration are where you go to understand and reshape how the assistant behaves.
 
@@ -173,7 +171,7 @@ The first build takes a while because the embedded Python runtime is compiled fr
 Start a session and talk to Pytalon in plain language:
 
 ```text
-Pytalon, version 2.3, category: Major Release (Stable Version).
+Pytalon, version 2.3.01, category: Native Rust Development Phase.
 
 You: hi
 Pytalon: Hey! Great to see you! Ready to learn some Python? Let's dive in!
@@ -240,9 +238,9 @@ Pytalon keeps its parts separate so each one can be understood and customized on
 │   ├── app/
 │   │   ├── mod.rs               # Session wiring
 │   │   ├── intro.rs             # Opening conversation and topic selection
-│   │   ├── teaching.rs          # Teaching loop and topic dispatch
-│   │   ├── practice.rs          # Practice flow and scoring
-│   │   ├── menu.rs              # Topic menus
+│   │   ├── session.rs           # Session loop and plugin dispatch
+│   │   ├── interactive.rs       # Interactive task flow and scoring
+│   │   ├── topics.rs            # Topic menus
 │   │   └── reply.rs             # Reply formatting helpers
 │   ├── assistant/
 │   │   ├── validators.rs        # Response and prompt validation
@@ -258,7 +256,7 @@ Pytalon keeps its parts separate so each one can be understood and customized on
 │   └── plugins/
 │       ├── mod.rs               # Plugin trait and registry
 │       └── python_fundamentals/ # The Python teaching plugin, 13 topics
-├── tests/parity/                # Recorded 2.3 sessions and the Rust replay test
+├── tests/parity/                # Recorded 2.3.01 sessions and the Rust replay test
 └── Pytalon_Memory/              # Runtime data folder (store/ is gitignored)
 ```
 
@@ -270,7 +268,7 @@ The session context also has in-memory conversation-history methods. Session his
 
 ## 🛠️ Project status
 
-Pytalon 2.3.1 is the current version line: the native Rust implementation of the 2.3 assistant engine, plugin host, memory store, and Python-teaching plugin. Its behaviour is checked against 45 recorded 2.3 sessions, replayed byte for byte by `cargo test`.
+Pytalon 2.3.01 is the current version line: the native Rust development build of the assistant engine, plugin host, memory store, and Python-teaching plugin. Its behaviour is checked against 45 recorded 2.3.01 sessions, replayed byte for byte by `cargo test`.
 
 ## 🤝 Contributing
 
@@ -300,7 +298,7 @@ The original announcement celebrated Pytalon's community activity and shared the
 - 📈 **09/10–09/23:** 628 clones / 126 unique
 - 📈 **09/15–09/28:** 661 clones / 129 unique
 
-Pytalon 2.3 reached a reported peak of **543 clones in one day**, with reported totals of **1,923 clones** and **352 unique clones**.
+Pytalon 2.3.01 reached a reported peak of **543 clones in one day**, with reported totals of **1,923 clones** and **352 unique clones**.
 
 Thank you to everyone who cloned, ran, and explored Pytalon. This is just the beginning! 😄
 

@@ -8,7 +8,7 @@ use crate::memory::context;
 use crate::static_database as data;
 use crate::static_database::app_identity::{CATEGORY, DESCRIPTION, NAME, VERSION};
 
-use super::menu::show_topic_menu;
+use super::topics::show_topic_menu;
 
 /// Print Pytalon's introduction — only place this text lives.
 pub fn print_introduction() {

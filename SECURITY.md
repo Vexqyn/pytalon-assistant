@@ -21,7 +21,7 @@ line receives active security maintenance.
 
 | Version Line | Status | Security Updates |
 | :--- | :--- | :---: |
-| **2.3.x** | 🟢 Current flagship | ✅ |
+| **2.3.01** | 🟢 Current flagship | ✅ |
 | **2.2.x** | ⚪ Previous stable line | ❌ |
 | **2.1.x** | ⚪ Legacy hotfix line | ❌ |
 | **2.0.x** | ⚪ Legacy stable line | ❌ |
@@ -29,9 +29,9 @@ line receives active security maintenance.
 
 ### Notes
 
-- `2.3.x` is the **only actively maintained security line**.
+- `2.3.01` is the **only actively maintained security line**.
 - Older versions remain available for learning, experimentation, and historical reference.
-- Security fixes for unsupported versions will generally be developed against the current `2.3.x` line.
+- Security fixes for unsupported versions will generally be developed against the current `2.3.01` line.
 - Users running unsupported versions are strongly encouraged to upgrade before reporting or relying on security fixes.
 
 ---
@@ -77,8 +77,8 @@ A useful security report should include as much of the following information as 
    - Why does it present a security risk?
 
 2. **Affected version**
-   - Example: `2.3`
-   - Example: `2.3.x`
+   - Example: `2.3.01`
+   - Example: `2.3.01`
    - Or a specific commit hash.
 
 3. **Affected components**
@@ -133,7 +133,7 @@ These are **target response times**, not absolute guarantees. Complex vulnerabil
 When a report is confirmed as a security vulnerability:
 
 - The issue will be investigated and tracked privately.
-- A fix will be prepared for the current flagship line (`2.3.x`) where technically applicable.
+- A fix will be prepared for the current flagship line (`2.3.01`) where technically applicable.
 - Affected users may be advised to upgrade.
 - The reporter will receive updates during remediation.
 - Security fixes may be accompanied by release notes or security advisories.

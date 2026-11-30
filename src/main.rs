@@ -1,6 +1,6 @@
 //! Pytalon — a functional, customizable assistant engine, built in pure Rust.
 //!
-//! Version 2.3.1 — the first native Rust release.
+//! Version 2.3.01 — the native Rust engine.
 
 mod app;
 mod assistant;
@@ -15,7 +15,7 @@ use std::panic::AssertUnwindSafe;
 fn main() {
     console::init();
 
-    let outcome = std::panic::catch_unwind(AssertUnwindSafe(app::teaching::run));
+    let outcome = std::panic::catch_unwind(AssertUnwindSafe(app::session::run));
 
     match outcome {
         Ok(()) => {}
@@ -23,7 +23,7 @@ fn main() {
             Some(console::AppExit::Interrupted) | Some(console::AppExit::Eof) => {
                 // Mirror the Python path: one friendly line, then the memory save.
                 let _ = std::panic::catch_unwind(AssertUnwindSafe(|| {
-                    app::teaching::interrupted_farewell();
+                    app::session::interrupted_farewell();
                 }));
             }
             Some(console::AppExit::Clean) => {}

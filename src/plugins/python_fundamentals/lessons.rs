@@ -1,6 +1,6 @@
 //! Lessons 1-6, ported line for line from `topics_basic.py`.
 
-use crate::app::practice::offer_practice;
+use crate::app::interactive::offer_practice;
 use crate::app::reply::print_global_separator;
 use crate::assistant::get_global_examples_valid_input;
 use crate::console;

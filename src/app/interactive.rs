@@ -6,8 +6,8 @@ use crate::assistant::get_global_valid_input;
 use crate::console;
 use crate::memory::context;
 use crate::sandbox::PracticeEngine;
-use crate::static_database::practice_runtime::*;
-use crate::static_database::practice_specs::OutputSpec;
+use crate::static_database::task_runtime::*;
+use crate::static_database::task_specs::OutputSpec;
 
 use super::reply::print_global_separator;
 
@@ -162,7 +162,7 @@ pub fn run_practice_session(topic_name: &str) -> bool {
             OutputSpec::AnyStdout => None,
         };
 
-        let inputs: Vec<String> = crate::static_database::practice_data::PRACTICE_INPUT_RESPONSES
+        let inputs: Vec<String> = crate::static_database::task_data::PRACTICE_INPUT_RESPONSES
             .iter()
             .map(|value| (*value).to_string())
             .collect();

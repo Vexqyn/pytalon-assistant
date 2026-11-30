@@ -10,7 +10,7 @@ mod lists;
 mod sections;
 mod strings;
 
-use crate::static_database::practice_specs::{find, PracticeSpec};
+use crate::static_database::task_specs::{find, PracticeSpec};
 
 use super::{Plugin, Topic};
 

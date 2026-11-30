@@ -286,8 +286,8 @@ impl Sandbox {
             "probe_name": probe_name,
             "probe_inputs": probe_inputs,
             "step_limit": step_limit,
-            "blocked_calls": crate::static_database::practice_runtime::BLOCKED_CALLS,
-            "blocked_attributes": crate::static_database::practice_runtime::BLOCKED_ATTRIBUTES,
+            "blocked_calls": crate::static_database::task_runtime::BLOCKED_CALLS,
+            "blocked_attributes": crate::static_database::task_runtime::BLOCKED_ATTRIBUTES,
         })
         .to_string();
 

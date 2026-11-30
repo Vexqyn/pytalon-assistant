@@ -1,7 +1,8 @@
-//! Application flow: introduction, menus, teaching, practice, farewell.
+//! Application flow: introduction, topic selection, session loop, interactive
+//! tasks, farewell.
 
+pub mod interactive;
 pub mod intro;
-pub mod menu;
-pub mod practice;
 pub mod reply;
-pub mod teaching;
+pub mod session;
+pub mod topics;

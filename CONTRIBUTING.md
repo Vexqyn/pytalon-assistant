@@ -1,7 +1,7 @@
 # 🤝 Contributing to Pytalon
 
 > *"Honesty is the first feature. Intelligence is the second. Everything else is polish."*
-> — **Pytalon 2.3 Philosophy**
+> — **Pytalon 2.3.01 Philosophy**
 
 Contributions are welcome — you don't have to be an expert to help. A typo fix, a clearer explanation, a bug report: every change makes Pytalon better for the learner who comes next.
 
@@ -40,7 +40,7 @@ By participating in this project, you agree to be kind, respectful, and honest. 
 | **Clarity** | Fix grammar, typos, or confusing wording anywhere in the code or docs. |
 | **New content** | Add a new beginner topic or a new plugin module (see [Coding Conventions](#️-coding-conventions)). |
 | **Practice** | Add exercises with clear instructions and expected keywords. |
-| **Bug fixes** | Squash bugs — especially the ones that should have died in 2.3. |
+| **Bug fixes** | Squash bugs — especially the ones that should have died in 2.3.01. |
 | **Features** | Suggest or build new learning, validation, or memory features. |
 | **Feedback** | Honest thoughts on Pytalon as a flagship Non-AI model. |
 
@@ -102,7 +102,7 @@ Know where your change belongs before you start:
 | `src/static_database/` | **Single static knowledge base** — responses, phrases, topics, thresholds. |
 | `src/sandbox.rs` | Practice runner: embedded Python, output capture, safety checks. |
 | `src/plugins/` | Plugin trait, registry, and the Python-teaching plugin. |
-| `tests/parity/` | Recorded 2.3 sessions, replayed by `cargo test`. |
+| `tests/parity/` | Recorded 2.3.01 sessions, replayed by `cargo test`. |
 | `Pytalon_Memory/store/` | **Learner data — gitignored. Never commit this.** |
 | `.github/` | Issue templates and CI workflows. |
 
@@ -112,7 +112,7 @@ Know where your change belongs before you start:
 
 ## ✏️ Coding Conventions
 
-The 2.3 overhaul exists to keep this code readable — please keep it that way.
+The 2.3.01 overhaul exists to keep this code readable — please keep it that way.
 
 | Convention | What it means |
 |------------|---------------|
@@ -122,7 +122,7 @@ The 2.3 overhaul exists to keep this code readable — please keep it that way.
 | **Graceful degradation** | Wrap optional systems (especially memory) in `if let Ok(...)` so a failure never crashes a lesson. |
 | **Honest, natural language** | New phrases belong in `src/static_database/`, written the way people actually talk — no robotic patterns. |
 | **Inspectable logic only** | Pytalon is rule-based and threshold-based — never add LLM/cloud calls. When unsure, the code should ask, not guess. |
-| **Byte-exact behaviour** | User-visible text is checked against the recorded 2.3 sessions. If a change must alter output, update `tests/parity` deliberately and say so in the PR. |
+| **Byte-exact behaviour** | User-visible text is checked against the recorded 2.3.01 sessions. If a change must alter output, update `tests/parity` deliberately and say so in the PR. |
 | **Privacy first** | Never commit learner data or `Pytalon_Memory/store/`. Behavior learning stores derived counters — never raw messages. |
 | **No secrets** | No API keys, tokens, or credentials — CI runs security scanning and dependency review on every PR. |
 
@@ -176,7 +176,7 @@ The 2.3 overhaul exists to keep this code readable — please keep it that way.
    cargo run
    ```
 
-   `cargo test` replays the recorded 2.3 sessions, so it catches unintended changes to prompts and replies. Then walk through the affected topic, try edge-case inputs (empty input, negations like "no not really", slang like "lock in"), and confirm nothing crashes — including memory failures.
+   `cargo test` replays the recorded 2.3.01 sessions, so it catches unintended changes to prompts and replies. Then walk through the affected topic, try edge-case inputs (empty input, negations like "no not really", slang like "lock in"), and confirm nothing crashes — including memory failures.
 
 5. **Push and open a PR** against `main` with a clear title and description (what changed and why):
 

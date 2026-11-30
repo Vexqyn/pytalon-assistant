@@ -10,7 +10,7 @@ use crate::plugins;
 use crate::static_database as data;
 use crate::static_database::TOPICS;
 
-use super::menu::show_topic_menu;
+use super::topics::show_topic_menu;
 use super::reply::print_global_separator;
 
 fn topic_name(number: &str) -> Option<String> {
