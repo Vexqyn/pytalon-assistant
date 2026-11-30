@@ -2,7 +2,7 @@
 
 ## Pytalon Assistant — Security Commitment
 
-Pytalon Assistant is a **pure-Python, zero-dependency, console-based assistant** designed to run entirely on the learner's own computer.
+Pytalon Assistant is a **native Rust, console-based assistant** with a deliberately small crate set, designed to run entirely on the learner's own computer.
 
 Pytalon makes **no network calls** and stores only derived patterns and learning progress in local JSON files. This intentionally keeps the attack surface small.
 
@@ -189,8 +189,8 @@ Security issues are especially relevant when they could result in:
 
 The following are generally outside the project's security scope:
 
-- Vulnerabilities in Python itself.
-- Vulnerabilities in the Python standard library.
+- Vulnerabilities in the Rust toolchain, the pinned crates, or the embedded Python runtime used by the practice plugin.
+- Security issues inside practice code that only a hardened OS-level boundary could contain.
 - Security issues in third-party software used to clone, install, or execute Pytalon.
 - Social engineering targeting learners or maintainers.
 - Denial-of-service against the researcher's own machine.
@@ -212,9 +212,9 @@ Pytalon is designed around several security and privacy principles.
 
 Pytalon is designed to operate locally and does not make outbound network calls.
 
-### 📦 Zero Third-Party Dependencies
+### 📦 Minimal Dependencies
 
-The project uses the **Python standard library only**, reducing dependency-related supply-chain risk.
+The project ships as a single native binary built from a small set of pinned crates, which reduces dependency-related supply-chain risk and needs no Python installation.
 
 ### 🧠 No Raw Utterance Storage
 
@@ -239,7 +239,7 @@ Learner practice code runs within a restricted execution environment designed to
 
 The practice environment blocks mechanisms such as `exit()` and `quit()` and provides canned `input()` values where required.
 
-> ⚠️ **Important:** A Python-level sandbox should not be treated as equivalent to a hardened OS-level security boundary. Users should only execute untrusted practice code in environments appropriate for the level of isolation required.
+> ⚠️ **Important:** An in-process sandbox should not be treated as equivalent to a hardened OS-level security boundary. Users should only execute untrusted practice code in environments appropriate for the level of isolation required.
 
 ### 🧯 Graceful Degradation
 

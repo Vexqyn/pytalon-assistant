@@ -1,0 +1,8 @@
+teach me functions
+yes
+yes
+def greet(name):
+    return f'Hello, {name}!'
+DONE
+no
+exit

@@ -7,7 +7,7 @@ Contributions are welcome — you don't have to be an expert to help. A typo fix
 
 This guide explains how to report issues, propose changes, and get your pull request merged. Please read it before opening an issue or PR.
 
-**TL;DR:** Fork → branch → change → `python learning.py` → open a PR.
+**TL;DR:** Fork → branch → change → `cargo test` → open a PR.
 
 ---
 
@@ -36,9 +36,9 @@ By participating in this project, you agree to be kind, respectful, and honest. 
 
 | Type | What it looks like |
 |------|--------------------|
-| **Lessons** | Improve beginner-friendly explanations in `topics_basic.py` / `topics_intermediate.py`. |
+| **Lessons** | Improve beginner-friendly explanations in `src/plugins/python_fundamentals/`. |
 | **Clarity** | Fix grammar, typos, or confusing wording anywhere in the code or docs. |
-| **New content** | Add a new beginner topic or advanced module (see [Coding Conventions](#️-coding-conventions)). |
+| **New content** | Add a new beginner topic or a new plugin module (see [Coding Conventions](#️-coding-conventions)). |
 | **Practice** | Add exercises with clear instructions and expected keywords. |
 | **Bug fixes** | Squash bugs — especially the ones that should have died in 2.3. |
 | **Features** | Suggest or build new learning, validation, or memory features. |
@@ -56,11 +56,11 @@ For anything beyond a small fix, [open an issue first](#-suggesting-features) so
 
 | Requirement | Details |
 |-------------|---------|
-| **Python** | 3.15.2 or newer — check with `python --version` |
-| **Libraries** | None. Pytalon is 100% Python Standard Library. |
+| **Rust** | 1.85 or newer — check with `rustc --version` |
+| **Crates** | The pinned set in `Cargo.toml` only. Python does not need to be installed. |
 | **Tools** | Git |
 
-Zero dependencies is a feature, not an accident — please don't add third-party packages.
+A small dependency list is a feature, not an accident — please don't add crates casually, and explain any new one in your issue or PR.
 
 ### Step 1 — Fork and clone
 
@@ -79,13 +79,13 @@ git checkout -b docs/short-description     # documentation only
 
 Pick a short, specific name — for example `fix/negation-detection`, `feature/loops-topic`, or `docs/readme-typo`.
 
-### Step 3 — Run the program
+### Step 3 — Build and run the program
 
 ```bash
-python learning.py
+cargo run
 ```
 
-On Linux/macOS, use `python3 learning.py` if `python` doesn't work. You're ready to make changes.
+The first build takes a few minutes: the embedded Python runtime used by code practice is compiled from source. Later builds are incremental. You're ready to make changes.
 
 ---
 
@@ -95,15 +95,14 @@ Know where your change belongs before you start:
 
 | Path | Responsibility |
 |------|----------------|
-| `learning.py` | Entry point — session loop and topic dispatch. |
-| `intro.py` | Introduction and session setup. |
-| `topics_basic.py` | Teaching functions for basic topics (1–6). |
-| `topics_intermediate.py` | Intermediate topics (7–13). |
-| `config.py` | **Single static knowledge base** — responses, phrases, topics, thresholds. |
-| `validators.py` | Thin compatibility layer over `pytalon_body/`. |
-| `utils.py` | Shared utilities (menus, practice, custom matching). |
-| `pytalon_body/` | Real body: `response_validators.py`, `intent_engine.py`, `behavior_learner.py`. |
-| `Pytalon_Memory/` | Persistent memory: `memory_store.py` (JSON on disk), `conversation_context.py` (RAM only). |
+| `src/main.rs` | Entry point — session loop and topic dispatch. |
+| `src/app/` | App flow: intro, menus, teaching loop, practice, reply helpers. |
+| `src/assistant/` | The body: validators, intent engine, behavior learner, text matching. |
+| `src/memory/` | Persistent memory (JSON on disk) and in-session context. |
+| `src/static_database/` | **Single static knowledge base** — responses, phrases, topics, thresholds. |
+| `src/sandbox.rs` | Practice runner: embedded Python, output capture, safety checks. |
+| `src/plugins/` | Plugin trait, registry, and the Python-teaching plugin. |
+| `tests/parity/` | Recorded 2.3 sessions, replayed by `cargo test`. |
 | `Pytalon_Memory/store/` | **Learner data — gitignored. Never commit this.** |
 | `.github/` | Issue templates and CI workflows. |
 
@@ -117,15 +116,15 @@ The 2.3 overhaul exists to keep this code readable — please keep it that way.
 
 | Convention | What it means |
 |------------|---------------|
-| **Standard library only** | No third-party dependencies. Allowed: `difflib`, `re`, `io`, `sys`, `json`, `os`, `datetime`, and other stdlib essentials. |
-| **Module docstrings** | Every file starts with a `# filename.py` comment and a docstring stating its purpose. |
-| **Single responsibility** | Split giant functions; give each layer one clear job. No god-functions. |
-| **Lazy, intentional imports** | Import submodules where needed — eager imports slow `learning.py` startup (see `pytalon_body/__init__.py`). |
-| **Graceful degradation** | Wrap optional systems (especially memory) in `try/except` so a failure never crashes a lesson. |
-| **Honest, natural language** | New phrases belong in `config.py`, written the way people actually talk — no robotic patterns. |
+| **Small dependency list** | No casual additions. The pinned crates are `rustpython`, `rustyline`, `serde_json`, `chrono`, `regex`, `crc32fast`, `indexmap`. |
+| **Module docs** | Every file starts with a `//!` module doc stating its purpose. |
+| **Single responsibility** | Split giant functions; give each module one clear job. No god-functions. |
+| **Graceful degradation** | Wrap optional systems (especially memory) in `if let Ok(...)` so a failure never crashes a lesson. |
+| **Honest, natural language** | New phrases belong in `src/static_database/`, written the way people actually talk — no robotic patterns. |
 | **Inspectable logic only** | Pytalon is rule-based and threshold-based — never add LLM/cloud calls. When unsure, the code should ask, not guess. |
+| **Byte-exact behaviour** | User-visible text is checked against the recorded 2.3 sessions. If a change must alter output, update `tests/parity` deliberately and say so in the PR. |
 | **Privacy first** | Never commit learner data or `Pytalon_Memory/store/`. Behavior learning stores derived counters — never raw messages. |
-| **No secrets** | No API keys, tokens, or credentials — CI runs Bandit and dependency review on every PR. |
+| **No secrets** | No API keys, tokens, or credentials — CI runs security scanning and dependency review on every PR. |
 
 ---
 
@@ -137,7 +136,7 @@ The 2.3 overhaul exists to keep this code readable — please keep it that way.
 
    - **Steps to reproduce** — the exact input you typed
    - **Expected vs. actual behavior**
-   - **Python version** and **OS**
+   - **Pytalon version**, **Rust version** (`rustc --version`), and **OS**
    - Screenshot or error text, if any
 
 ---
@@ -170,13 +169,14 @@ The 2.3 overhaul exists to keep this code readable — please keep it that way.
    Clarify explanation of f-strings in topic 9
    ```
 
-4. **Test manually before pushing:**
+4. **Test before pushing:**
 
    ```bash
-   python learning.py
+   cargo test
+   cargo run
    ```
 
-   Walk through the affected topic, try edge-case inputs (empty input, negations like "no not really", slang like "lock in"), and confirm nothing crashes — including memory failures.
+   `cargo test` replays the recorded 2.3 sessions, so it catches unintended changes to prompts and replies. Then walk through the affected topic, try edge-case inputs (empty input, negations like "no not really", slang like "lock in"), and confirm nothing crashes — including memory failures.
 
 5. **Push and open a PR** against `main` with a clear title and description (what changed and why):
 
@@ -188,8 +188,8 @@ The 2.3 overhaul exists to keep this code readable — please keep it that way.
 
    | Workflow | What it checks |
    |----------|----------------|
-   | **Bandit** | Python security issues. |
-   | **Security Scanning** | Broader security analysis. |
+   | **Code Quality** | `cargo build` and `cargo test`, including the parity replay. |
+   | **Security Scanning** | Trivy, Semgrep, OSV and workflow linting. |
    | **Dependency Review** | Blocks GPL/LGPL-licensed dependencies and risky dependency changes. |
    | **Scorecard** | Supply-chain security best practices. |
 
@@ -202,11 +202,11 @@ The 2.3 overhaul exists to keep this code readable — please keep it that way.
 Before you request review, confirm:
 
 - [ ] Branch is up to date with `main`
-- [ ] `python learning.py` runs without errors
-- [ ] The affected topic(s) and practice(s) were tested manually
-- [ ] Code follows the conventions above (stdlib only, docstrings, single responsibility)
+- [ ] `cargo test` passes, including the recorded-session replay
+- [ ] The affected topic(s) and practice(s) were tested manually with `cargo run`
+- [ ] Code follows the conventions above (few crates, module docs, single responsibility)
 - [ ] No learner data from `Pytalon_Memory/store/` is committed
-- [ ] New phrases/word-sets live in `config.py`, not scattered across files
+- [ ] New phrases/word-sets live in `src/static_database/`, not scattered across files
 - [ ] Commit messages are short and descriptive
 - [ ] The PR description explains **what** changed and **why**
 - [ ] Linked issue (if any) is referenced, e.g. `Fixes #12`

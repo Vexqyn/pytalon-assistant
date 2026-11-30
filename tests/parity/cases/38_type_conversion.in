@@ -1,0 +1,8 @@
+teach me type conversion
+yes
+yes
+num = '1'
+print(int(num))
+DONE
+no
+exit

@@ -1,0 +1,35 @@
+[package]
+name = "pytalon"
+version = "2.3.1"
+edition = "2021"
+description = "A functional, customizable assistant engine, built in pure Rust."
+license = "MIT"
+readme = "README.md"
+
+[dependencies]
+rustpython = { version = "0.6", default-features = false, features = [
+    "freeze-stdlib",
+    "stdlib",
+    "stdio",
+    "host_env",
+] }
+rustyline = { version = "19", features = ["with-file-history"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = "0.4"
+regex = "1"
+crc32fast = "1"
+indexmap = "2"
+
+# rustpython 0.6.0 was published against ruff 0.16.5; newer 0.16.x releases
+# changed the AST and break its code generator, so the versions are pinned.
+rustpython-ruff_python_ast = "=0.16.5"
+rustpython-ruff_python_parser = "=0.16.5"
+rustpython-ruff_text_size = "=0.16.5"
+
+# rustpython-stdlib 0.6.0 passes its BigInt (malachite-bigint 0.12) into
+# pymath, whose wide "0" requirement otherwise floats to a newer, incompatible
+# malachite-bigint. Pinning keeps one BigInt type in the graph.
+malachite-bigint = "=0.12.0"
+
+[profile.release]
+opt-level = 2

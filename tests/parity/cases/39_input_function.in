@@ -1,0 +1,8 @@
+teach me input function
+yes
+yes
+name = input('n: ')
+print(name)
+DONE
+no
+exit
