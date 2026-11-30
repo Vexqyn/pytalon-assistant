@@ -280,9 +280,11 @@ pub fn try_extract_rename(user_text: &str) -> Option<String> {
             if _RENAME_UNCERTAIN_PHRASES.contains(&cleaned.as_str()) {
                 return None;
             }
+            // Periods are allowed so names written with initials work:
+            // "my name is M. Qasim. Farooqi".
             if !cleaned
                 .chars()
-                .all(|ch| ch.is_alphabetic() || "'- ".contains(ch))
+                .all(|ch| ch.is_alphabetic() || "'- .".contains(ch))
             {
                 return None;
             }
