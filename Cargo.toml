@@ -31,5 +31,12 @@ rustpython-ruff_text_size = "=0.16.5"
 # malachite-bigint. Pinning keeps one BigInt type in the graph.
 malachite-bigint = "=0.12.0"
 
+[profile.dev]
+# Symbol information pushes the dev binary to ~71 MB (64 MB without it). Size is
+# what slows the first launch after a relink: Windows reads the whole new file
+# before main() runs. This trims that payload; it does not remove the wait.
+debug = false
+
 [profile.release]
 opt-level = 2
+strip = true
