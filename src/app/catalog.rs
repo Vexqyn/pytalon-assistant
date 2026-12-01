@@ -1,4 +1,4 @@
-//! The topic menu.
+//! The catalog menu: the list of fields the plugins can teach.
 
 use crate::assistant::get_global_menu_choice;
 use crate::console;
@@ -6,8 +6,8 @@ use crate::static_database::TOPICS;
 
 use super::reply::print_global_separator;
 
-/// Display the full topic list and return the chosen number (string) or 'exit'.
-pub fn show_topic_menu(prompt: &str) -> String {
+/// Show the full catalog and return the chosen number (as text) or 'exit'.
+pub fn show_catalog(prompt: &str) -> String {
     print_global_separator();
     console::say("I can teach you Python basics! Here are the topics:");
     print_global_separator();

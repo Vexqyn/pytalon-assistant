@@ -178,6 +178,52 @@ fn ascii_word_chars() -> fn(char) -> bool {
     |ch: char| ch.is_ascii_lowercase() || ch == '\''
 }
 
+/// Split text into runs of word characters, keeping the order.
+pub(crate) fn split_words<F: Fn(char) -> bool>(text: &str, allowed: F) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    for ch in text.chars() {
+        if allowed(ch) {
+            current.push(ch);
+        } else if !current.is_empty() {
+            words.push(std::mem::take(&mut current));
+        }
+    }
+    if !current.is_empty() {
+        words.push(current);
+    }
+    words
+}
+
+/// The entry with the highest count. Keeps the first entry on a tie, matching
+/// the way the original loops picked a winner.
+pub(crate) fn most_common<T: Clone>(counts: &[(T, i64)]) -> Option<T> {
+    let mut entries = counts.iter();
+    let (mut best, mut best_count) = (*entries.next()?).clone();
+    for (value, count) in entries {
+        if *count > best_count {
+            best = value.clone();
+            best_count = *count;
+        }
+    }
+    Some(best)
+}
+
+/// Lowercase text and turn every non-word character into a space. Keeps
+/// letters, digits, whitespace and the apostrophe.
+pub(crate) fn words_only(text: &str) -> String {
+    let lowered = text.trim().to_lowercase();
+    let mut cleaned = String::with_capacity(lowered.len());
+    for ch in lowered.chars() {
+        if ch.is_alphanumeric() || ch.is_whitespace() || ch == '\'' {
+            cleaned.push(ch);
+        } else {
+            cleaned.push(' ');
+        }
+    }
+    cleaned
+}
+
 /// True when typed words are not near any known word (real gibberish).
 pub fn is_gibberish(text: &str) -> bool {
     let shrunk = shrink_stretched(text);
@@ -196,22 +242,6 @@ pub fn is_gibberish(text: &str) -> bool {
         }
     }
     true
-}
-
-fn split_words<F: Fn(char) -> bool>(text: &str, allowed: F) -> Vec<String> {
-    let mut words = Vec::new();
-    let mut current = String::new();
-    for ch in text.chars() {
-        if allowed(ch) {
-            current.push(ch);
-        } else if !current.is_empty() {
-            words.push(std::mem::take(&mut current));
-        }
-    }
-    if !current.is_empty() {
-        words.push(current);
-    }
-    words
 }
 
 fn small_talk_pairs(mood: &str) -> &'static [(&'static str, Option<&'static str>)] {
@@ -337,10 +367,6 @@ pub fn build_small_talk_reply(text: &str, name: &str) -> String {
     fill_reply_template(&reply, name, "", "")
 }
 
-// ============================================================
-// NEGATION HANDLING
-// ============================================================
-
 fn single_negations() -> Vec<&'static str> {
     data::topic_matching::NEGATION_WORDS
         .iter()
@@ -375,10 +401,6 @@ fn apply_negation_cap(score: f64, user_text: &str, reference_text: &str) -> f64 
     }
     score
 }
-
-// ============================================================
-// SMART DETECTION
-// ============================================================
 
 fn normalise_spaces(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -510,15 +532,7 @@ pub fn smart_validators(s1: &str, s2: &str, w1: &str, w2: &str) -> f64 {
 
 /// Extract the words that carry meaning, dropping filler words.
 pub fn extract_keywords(text: &str) -> String {
-    let text = text.trim().to_lowercase();
-    let mut cleaned = String::with_capacity(text.len());
-    for ch in text.chars() {
-        if ch.is_alphanumeric() || ch.is_whitespace() || ch == '\'' {
-            cleaned.push(ch);
-        } else {
-            cleaned.push(' ');
-        }
-    }
+    let cleaned = words_only(text);
     let words: Vec<&str> = cleaned
         .split_whitespace()
         .filter(|word| !data::topic_matching::FILLER_WORDS.contains(word))

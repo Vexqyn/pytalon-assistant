@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 use serde_json::{json, Map, Value};
 
-use crate::assistant::text::py_round;
+use crate::assistant::text::{most_common, py_round};
 use crate::console;
 use crate::static_database as data;
 use crate::static_database::memory_settings::*;
@@ -581,18 +581,13 @@ fn record_journal_event(behavior_snapshot: &Map<String, Value>, session_row: &Ma
             gen_counts.push((rest.to_string(), value.as_i64().unwrap_or(0)));
         }
     }
-    let generation =
-        if gen_counts.is_empty() || gen_counts.iter().map(|(_, count)| *count).sum::<i64>() == 0 {
-            Value::Null
-        } else {
-            let mut best = gen_counts[0].clone();
-            for entry in &gen_counts[1..] {
-                if entry.1 > best.1 {
-                    best = entry.clone();
-                }
-            }
-            Value::from(best.0)
-        };
+    let generation = if gen_counts.iter().map(|(_, count)| *count).sum::<i64>() == 0 {
+        Value::Null
+    } else {
+        most_common(&gen_counts)
+            .map(Value::from)
+            .unwrap_or(Value::Null)
+    };
 
     let touched = str_list(session_row.get("topics_touched").unwrap_or(&Value::Null));
     let topic = touched
@@ -646,6 +641,159 @@ fn int_of(map: &Map<String, Value>, key: &str) -> i64 {
     map.get(key).and_then(|value| value.as_i64()).unwrap_or(0)
 }
 
+/// Bump the lifetime session counter and stamp the last-session date.
+fn bump_session_stats(value: &mut Value) {
+    let map = value.as_object_mut().expect("long term object");
+    let stats = map
+        .entry("stats")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Some(stats) = stats.as_object_mut() {
+        let count = stats
+            .get("session_count")
+            .and_then(|value| value.as_i64())
+            .unwrap_or(0);
+        stats.insert("session_count".into(), Value::from(count + 1));
+        stats.insert("last_session_date".into(), Value::from(now()));
+    }
+}
+
+/// The topics this session touched: the caller's list plus any taught topics,
+/// in first-seen order, without duplicates.
+fn topics_this_session(
+    value: &Value,
+    topics_touched: &[String],
+    snapshot: Option<&Map<String, Value>>,
+) -> Vec<String> {
+    let map = value.as_object().expect("long term object");
+    let mut taught_extra: Vec<String> =
+        str_list(map.get("topics_taught_session").unwrap_or(&Value::Null));
+    if let Some(snapshot) = snapshot {
+        if let Some(Value::Object(taught)) = snapshot.get("taught_counts") {
+            for topic in taught.keys() {
+                taught_extra.push(topic.clone());
+            }
+        }
+    }
+    let mut touched = topics_touched.to_vec();
+    for topic in taught_extra {
+        if !touched.contains(&topic) {
+            touched.push(topic);
+        }
+    }
+    touched
+}
+
+/// The per-session style summary, or None when the session had no messages.
+fn session_style(snapshot: &Map<String, Value>) -> Option<Value> {
+    let messages = int_of(snapshot, "messages_total");
+    if messages == 0 {
+        return None;
+    }
+    let mut style = Map::new();
+    style.insert("messages".into(), Value::from(messages));
+    style.insert(
+        "casual_ratio".into(),
+        Value::from(py_round(
+            int_of(snapshot, "casual_messages") as f64 / messages as f64,
+            2,
+        )),
+    );
+    style.insert(
+        "emoji_ratio".into(),
+        Value::from(py_round(
+            int_of(snapshot, "emoji_messages") as f64 / messages as f64,
+            2,
+        )),
+    );
+    style.insert(
+        "question_ratio".into(),
+        Value::from(py_round(
+            int_of(snapshot, "question_messages") as f64 / messages as f64,
+            2,
+        )),
+    );
+    style.insert(
+        "duration_minutes".into(),
+        snapshot
+            .get("duration_minutes")
+            .cloned()
+            .unwrap_or(Value::from(0)),
+    );
+    style.insert(
+        "topics_taught".into(),
+        Value::from(
+            snapshot
+                .get("taught_counts")
+                .and_then(|value| value.as_object())
+                .map(|taught| taught.len() as i64)
+                .unwrap_or(0),
+        ),
+    );
+    Some(Value::Object(style))
+}
+
+/// Build the record for one finished session.
+fn build_session_row(
+    value: &Value,
+    topics_touched: Vec<String>,
+    last_state: &str,
+    snapshot: Option<&Map<String, Value>>,
+) -> Map<String, Value> {
+    let mut row = Map::new();
+    row.insert(
+        "started_at".into(),
+        value.get("updated_at").cloned().unwrap_or(Value::Null),
+    );
+    row.insert("ended_at".into(), Value::from(now()));
+    row.insert(
+        "topics_touched".into(),
+        Value::Array(
+            topics_touched
+                .iter()
+                .map(|topic| Value::from(topic.clone()))
+                .collect(),
+        ),
+    );
+    row.insert("last_state".into(), Value::from(last_state));
+    if let Some(style) = snapshot.and_then(session_style) {
+        row.insert("style".into(), style);
+    }
+    row
+}
+
+/// Append the row to session history (newest 50 kept) and clear the
+/// per-session taught list.
+fn append_session(value: &mut Value, session_row: &Map<String, Value>) {
+    let map = value.as_object_mut().expect("long term object");
+    let sessions = map
+        .entry("sessions")
+        .or_insert_with(|| Value::Array(Vec::new()));
+    if let Some(items) = sessions.as_array_mut() {
+        items.push(Value::Object(session_row.clone()));
+        if items.len() > 50 {
+            let excess = items.len() - 50;
+            items.drain(0..excess);
+        }
+    }
+    map.insert("topics_taught_session".into(), Value::Array(Vec::new()));
+}
+
+/// Write the optional per-exit snapshot for offline review.
+fn write_session_snapshot(value: &Value, session_row: &Map<String, Value>) {
+    let stamp = chrono::Local::now().format("%Y-%m-%d_%H%M%S").to_string();
+    let snap_path = session_snapshots_dir().join(format!("{}_session.json", stamp));
+    let payload = json!({
+        "schema_version": SCHEMA_VERSION,
+        "saved_at": now(),
+        "profile": load_profile(),
+        "long_term": value,
+        "session": Value::Object(session_row.clone()),
+    });
+    if let Ok(text) = serde_json::to_string_pretty(&payload) {
+        let _ = std::fs::write(snap_path, text);
+    }
+}
+
 /// Record the end of a session, merge style patterns, write the snapshot.
 pub fn record_session_end(
     topics_touched: Vec<String>,
@@ -663,133 +811,13 @@ pub fn record_session_end(
     let Ok(mut value) = load_long_term() else {
         return;
     };
-    {
-        let map = value.as_object_mut().expect("long term object");
-        let stats = map
-            .entry("stats")
-            .or_insert_with(|| Value::Object(Map::new()));
-        if let Some(stats) = stats.as_object_mut() {
-            let count = stats
-                .get("session_count")
-                .and_then(|value| value.as_i64())
-                .unwrap_or(0);
-            stats.insert("session_count".into(), Value::from(count + 1));
-            stats.insert("last_session_date".into(), Value::from(now()));
-        }
-    }
 
-    let mut touched = topics_touched.clone();
-    {
-        let map = value.as_object().expect("long term object");
-        let mut taught_extra: Vec<String> =
-            str_list(map.get("topics_taught_session").unwrap_or(&Value::Null));
-        if let Some(snapshot) = &behavior_snapshot {
-            if let Some(Value::Object(taught)) = snapshot.get("taught_counts") {
-                for topic in taught.keys() {
-                    taught_extra.push(topic.clone());
-                }
-            }
-        }
-        for topic in taught_extra {
-            if !touched.contains(&topic) {
-                touched.push(topic);
-            }
-        }
-    }
-
-    let mut session_row = Map::new();
-    session_row.insert(
-        "started_at".into(),
-        value.get("updated_at").cloned().unwrap_or(Value::Null),
-    );
-    session_row.insert("ended_at".into(), Value::from(now()));
-    session_row.insert(
-        "topics_touched".into(),
-        Value::Array(
-            touched
-                .iter()
-                .map(|topic| Value::from(topic.clone()))
-                .collect(),
-        ),
-    );
-    session_row.insert("last_state".into(), Value::from(last_state));
-
-    if let Some(snapshot) = &behavior_snapshot {
-        let messages = int_of(snapshot, "messages_total");
-        if messages != 0 {
-            let mut style = Map::new();
-            style.insert("messages".into(), Value::from(messages));
-            style.insert(
-                "casual_ratio".into(),
-                Value::from(py_round(
-                    int_of(snapshot, "casual_messages") as f64 / messages as f64,
-                    2,
-                )),
-            );
-            style.insert(
-                "emoji_ratio".into(),
-                Value::from(py_round(
-                    int_of(snapshot, "emoji_messages") as f64 / messages as f64,
-                    2,
-                )),
-            );
-            style.insert(
-                "question_ratio".into(),
-                Value::from(py_round(
-                    int_of(snapshot, "question_messages") as f64 / messages as f64,
-                    2,
-                )),
-            );
-            style.insert(
-                "duration_minutes".into(),
-                snapshot
-                    .get("duration_minutes")
-                    .cloned()
-                    .unwrap_or(Value::from(0)),
-            );
-            style.insert(
-                "topics_taught".into(),
-                Value::from(
-                    snapshot
-                        .get("taught_counts")
-                        .and_then(|value| value.as_object())
-                        .map(|taught| taught.len() as i64)
-                        .unwrap_or(0),
-                ),
-            );
-            session_row.insert("style".into(), Value::Object(style));
-        }
-    }
-
-    {
-        let map = value.as_object_mut().expect("long term object");
-        let sessions = map
-            .entry("sessions")
-            .or_insert_with(|| Value::Array(Vec::new()));
-        if let Some(items) = sessions.as_array_mut() {
-            items.push(Value::Object(session_row.clone()));
-            if items.len() > 50 {
-                let excess = items.len() - 50;
-                items.drain(0..excess);
-            }
-        }
-        map.insert("topics_taught_session".into(), Value::Array(Vec::new()));
-    }
+    bump_session_stats(&mut value);
+    let touched = topics_this_session(&value, &topics_touched, behavior_snapshot.as_ref());
+    let session_row = build_session_row(&value, touched, last_state, behavior_snapshot.as_ref());
+    append_session(&mut value, &session_row);
     save_long_term(value.clone());
-
-    // Optional per-exit snapshot written for the founder's offline review.
-    let stamp = chrono::Local::now().format("%Y-%m-%d_%H%M%S").to_string();
-    let snap_path = session_snapshots_dir().join(format!("{}_session.json", stamp));
-    let payload = json!({
-        "schema_version": SCHEMA_VERSION,
-        "saved_at": now(),
-        "profile": load_profile(),
-        "long_term": value,
-        "session": Value::Object(session_row.clone()),
-    });
-    if let Ok(text) = serde_json::to_string_pretty(&payload) {
-        let _ = std::fs::write(snap_path, text);
-    }
+    write_session_snapshot(&value, &session_row);
 
     if let Some(snapshot) = &behavior_snapshot {
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

@@ -2,6 +2,7 @@
 name = "pytalon"
 version = "2.3.1-dev"
 edition = "2021"
+rust-version = "1.100.1"
 description = "A functional, customizable assistant engine, built in pure Rust."
 license = "MIT"
 readme = "README.md"

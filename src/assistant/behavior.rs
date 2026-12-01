@@ -1,6 +1,8 @@
 //! Behaviour learning: Pytalon adapts to *how* the learner writes, never to
 //! what they said. Ported from `pytalon_body/behavior_learner.py`.
 
+use std::sync::LazyLock;
+
 use serde_json::{Map, Value};
 
 use crate::static_database as data;
@@ -8,6 +10,8 @@ use crate::static_database::behavior_settings as settings;
 use crate::static_database::emoji_database::{
     EMOJI_EMOTION, GENERATION_MARKERS, GENERATION_STYLE_EMOJI,
 };
+
+use super::text::{most_common, split_words};
 
 pub struct Signals {
     pub chars: i64,
@@ -26,20 +30,19 @@ pub struct Traits {
     pub generation: Option<String>,
 }
 
-fn gen_z_emoji() -> Vec<&'static str> {
+static GEN_Z_EMOJI: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
     EMOJI_EMOTION
         .iter()
         .map(|(emoji, _)| *emoji)
         .filter(|emoji| *emoji != "😂")
         .collect()
-}
+});
 
 const MILLENNIAL_EMOJI: &[&str] = &["😂", "🤣", "😜", "😅", "😍", "🙌", "💕"];
 const BOOMER_EMOJI: &[&str] = &["👍", "❤️", "😊", "😮", "🎉", "👋"];
 
 fn guess_generation(text: &str) -> Option<String> {
     let mut scores: Vec<(String, i64)> = Vec::new();
-    let gen_z = gen_z_emoji();
 
     let bump = |scores: &mut Vec<(String, i64)>, key: &str, amount: i64| {
         if let Some(entry) = scores.iter_mut().find(|(name, _)| name == key) {
@@ -49,59 +52,36 @@ fn guess_generation(text: &str) -> Option<String> {
         }
     };
 
+    let mut buf = [0u8; 4];
     for ch in text.chars() {
-        let emoji = ch.to_string();
-        if gen_z.contains(&emoji.as_str()) {
+        let emoji: &str = ch.encode_utf8(&mut buf);
+        if GEN_Z_EMOJI.contains(&emoji) {
             bump(&mut scores, "gen_z", 1);
-        } else if MILLENNIAL_EMOJI.contains(&emoji.as_str()) {
+        } else if MILLENNIAL_EMOJI.contains(&emoji) {
             bump(&mut scores, "millennial", 1);
-        } else if BOOMER_EMOJI.contains(&emoji.as_str()) {
+        } else if BOOMER_EMOJI.contains(&emoji) {
             bump(&mut scores, "boomer", 1);
         }
     }
 
     let lowered = text.to_lowercase();
-    let words: Vec<String> = extract_ascii_words(&lowered);
+    let words = split_words(&lowered, |ch: char| ch.is_ascii_lowercase() || ch == '\'');
     for (generation, markers) in GENERATION_MARKERS {
         if words.iter().any(|word| markers.contains(&word.as_str())) {
             bump(&mut scores, generation, 1);
         }
     }
 
-    if scores.is_empty() {
-        return None;
-    }
-    let mut best = scores[0].clone();
-    for entry in &scores[1..] {
-        if entry.1 > best.1 {
-            best = entry.clone();
-        }
-    }
-    Some(best.0)
-}
-
-fn extract_ascii_words(text: &str) -> Vec<String> {
-    let mut words = Vec::new();
-    let mut current = String::new();
-    for ch in text.chars() {
-        if ch.is_ascii_lowercase() || ch == '\'' {
-            current.push(ch);
-        } else if !current.is_empty() {
-            words.push(std::mem::take(&mut current));
-        }
-    }
-    if !current.is_empty() {
-        words.push(current);
-    }
-    words
+    most_common(&scores)
 }
 
 /// The dominant emotion of the emojis in a message, or None.
 pub fn read_emoji_emotion(text: &str) -> Option<String> {
     let mut counts: Vec<(String, i64)> = Vec::new();
+    let mut buf = [0u8; 4];
     for ch in text.chars() {
-        let emoji = ch.to_string();
-        if let Some(emotion) = data::lookup(EMOJI_EMOTION, &emoji) {
+        let emoji: &str = ch.encode_utf8(&mut buf);
+        if let Some(emotion) = data::lookup(EMOJI_EMOTION, emoji) {
             if let Some(entry) = counts.iter_mut().find(|(name, _)| name == emotion) {
                 entry.1 += 1;
             } else {
@@ -109,16 +89,7 @@ pub fn read_emoji_emotion(text: &str) -> Option<String> {
             }
         }
     }
-    if counts.is_empty() {
-        return None;
-    }
-    let mut best = counts[0].clone();
-    for entry in &counts[1..] {
-        if entry.1 > best.1 {
-            best = entry.clone();
-        }
-    }
-    Some(best.0)
+    most_common(&counts)
 }
 
 /// One representative emoji for a generation (millennial when unknown).
@@ -138,7 +109,7 @@ fn wave_emoji(generation: Option<&str>) -> &'static str {
 /// Derive style signals from one learner message.
 pub fn observe_text(text: &str) -> Signals {
     let lowered = text.to_lowercase();
-    let words = extract_ascii_words(&lowered);
+    let words = split_words(&lowered, |ch: char| ch.is_ascii_lowercase() || ch == '\'');
     let casual = words
         .iter()
         .any(|word| settings::BEHAVIOR_CASUAL_MARKERS.contains(&word.as_str()));
@@ -237,16 +208,10 @@ pub fn detect_generation(behavior: &Map<String, Value>) -> Option<String> {
             counts.push((rest.to_string(), count_or_zero(value)));
         }
     }
-    if counts.is_empty() || counts.iter().map(|(_, value)| *value).sum::<i64>() == 0 {
+    if counts.iter().map(|(_, value)| *value).sum::<i64>() == 0 {
         return None;
     }
-    let mut best = counts[0].clone();
-    for entry in &counts[1..] {
-        if entry.1 > best.1 {
-            best = entry.clone();
-        }
-    }
-    Some(best.0)
+    most_common(&counts)
 }
 
 fn count_or_zero(value: &Value) -> i64 {

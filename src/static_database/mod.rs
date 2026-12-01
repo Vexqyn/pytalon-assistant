@@ -32,10 +32,15 @@ pub fn lookup<'a, V>(map: &'a [(&'a str, V)], key: &str) -> Option<&'a V> {
         .map(|(_, value)| value)
 }
 
-/// Topic name -> menu number, in menu order.
-pub fn topic_name_to_number() -> Vec<(&'static str, &'static str)> {
+/// Topic menu number -> topic name.
+pub fn topic_name(number: &str) -> Option<&'static str> {
+    lookup(TOPICS, number).copied()
+}
+
+/// Topic name -> topic menu number.
+pub fn topic_number(name: &str) -> Option<&'static str> {
     TOPICS
         .iter()
-        .map(|(number, name)| (*name, *number))
-        .collect()
+        .find(|(_, topic)| *topic == name)
+        .map(|(number, _)| *number)
 }

@@ -489,91 +489,42 @@ fn keyword_in_input(keyword: &str, user_input_lower: &str, input_tokens: &[&str]
     input_tokens.contains(&kw_lower.as_str())
 }
 
-/// Analyse input and return the best-matching intent.
-pub fn detect_conversation_intent(user_input: &str, profile: Option<&Traits>) -> Intent {
-    let _ = profile;
-
-    let user_input_lower = user_input.trim().to_lowercase();
-    let normalized = normalize_answer(&user_input_lower);
-
-    if user_input_lower.is_empty() {
-        let reply = handle_empty_input(user_input);
-        assistant_reply(reply.text.as_deref().unwrap_or(""));
-        return Intent {
-            intent: "empty".into(),
-            ..Default::default()
-        };
+/// Keep the highest confidence seen for an intent, first writer wins ties.
+fn record(
+    scores: &mut IndexMap<String, Score>,
+    intent: &str,
+    confidence: f64,
+    topic: Option<String>,
+    answer: Option<String>,
+) {
+    let better = scores
+        .get(intent)
+        .map(|existing| confidence > existing.confidence)
+        .unwrap_or(true);
+    if better {
+        scores.insert(
+            intent.to_string(),
+            Score {
+                confidence,
+                topic,
+                answer,
+            },
+        );
     }
+}
 
-    if user_input_lower.chars().count() > 10000 {
-        let recovery = handle_unrecognized_input(user_input);
-        assistant_reply(&render_recovery(&recovery));
-        return Intent {
-            intent: recovery.intent.clone(),
-            recovery: Some(recovery),
-            ..Default::default()
-        };
-    }
-
-    if YES_SET.contains(&normalized) {
-        return Intent {
-            intent: "yes_no".into(),
-            answer: Some("yes".into()),
-            ..Default::default()
-        };
-    }
-    if NO_SET.contains(&normalized) {
-        return Intent {
-            intent: "yes_no".into(),
-            answer: Some("no".into()),
-            ..Default::default()
-        };
-    }
-    if EXIT_SET.contains(&normalized) {
-        return Intent {
-            intent: "yes_no".into(),
-            answer: Some("exit".into()),
-            ..Default::default()
-        };
-    }
-    if DEFER_SET.contains(&normalized) {
-        return Intent {
-            intent: "defer".into(),
-            ..Default::default()
-        };
-    }
-
-    let user_input_clean = remove_command_prefix(&user_input_lower);
-    let mut scores: IndexMap<String, Score> = IndexMap::new();
-    let record = |scores: &mut IndexMap<String, Score>,
-                  intent: &str,
-                  confidence: f64,
-                  topic: Option<String>,
-                  answer: Option<String>| {
-        let better = scores
-            .get(intent)
-            .map(|existing| confidence > existing.confidence)
-            .unwrap_or(true);
-        if better {
-            scores.insert(
-                intent.to_string(),
-                Score {
-                    confidence,
-                    topic,
-                    answer,
-                },
-            );
-        }
-    };
-
-    // ---- Scorer 1: topic request (smart detection) ----
-    let topic_phrase = extract_topic_phrase(&user_input_lower, &user_input_clean);
+/// Topic requests: smart phrase detection first, then a keyword fallback.
+fn score_topic_request(
+    scores: &mut IndexMap<String, Score>,
+    user_input_lower: &str,
+    user_input_clean: &str,
+) {
+    let topic_phrase = extract_topic_phrase(user_input_lower, user_input_clean);
     let (topic_score, matched_topic) = check_topic_request(&topic_phrase);
-    if let Some(topic) = matched_topic.clone() {
-        record(&mut scores, "topic_request", topic_score, Some(topic), None);
+    if let Some(topic) = matched_topic {
+        record(scores, "topic_request", topic_score, Some(topic), None);
     }
 
-    // ---- Scorer 2: topic request (keyword fallback) ----
     let input_tokens: Vec<&str> = user_input_lower.split_whitespace().collect();
     let seems_topic = TOPIC_REQUEST_PATTERNS
         .iter()
@@ -581,21 +532,26 @@ pub fn detect_conversation_intent(user_input: &str, profile: Option<&Traits>) ->
         || TOPIC_KEYWORDS.iter().any(|(_, keywords)| {
             keywords
                 .iter()
-                .any(|keyword| keyword_in_input(keyword, &user_input_lower, &input_tokens))
+                .any(|keyword| keyword_in_input(keyword, user_input_lower, &input_tokens))
         });
     if seems_topic {
-        record(&mut scores, "topic_request", CONF_TOPIC_KEYWORD, None, None);
+        record(scores, "topic_request", CONF_TOPIC_KEYWORD, None, None);
     }
+}
 
-    // ---- Scorer 3: beginner / learning intent ----
-    let help_from_beginner = BEGINNER_REGEXES
+/// Beginner phrasing that is really a request for help. Returns whether it fired.
+fn score_beginner_help(scores: &mut IndexMap<String, Score>, user_input_lower: &str) -> bool {
+    let fired = BEGINNER_REGEXES
         .iter()
-        .any(|regex| regex.is_match(&user_input_lower));
-    if help_from_beginner {
-        record(&mut scores, "help_request", CONF_HELP, None, None);
+        .any(|regex| regex.is_match(user_input_lower));
+    if fired {
+        record(scores, "help_request", CONF_HELP, None, None);
     }
+    fired
+}
 
-    // ---- Scorer 4: greetings ----
+/// Social openers: greeting, farewell, gratitude and confusion.
+fn score_social_openers(scores: &mut IndexMap<String, Score>, user_input_lower: &str) {
     let greeting_hit = GREETING_PATTERNS
         .iter()
         .any(|pattern| pattern.contains(' ') && user_input_lower.contains(pattern))
@@ -603,24 +559,22 @@ pub fn detect_conversation_intent(user_input: &str, profile: Option<&Traits>) ->
             .split_whitespace()
             .any(|token| GREETING_PATTERNS.contains(&token));
     if greeting_hit {
-        record(&mut scores, "greeting", CONF_GREETING, None, None);
+        record(scores, "greeting", CONF_GREETING, None, None);
     }
 
-    // ---- Scorer 5: farewells ----
     if FAREWELL_PATTERNS
         .iter()
         .any(|pattern| user_input_lower.contains(pattern))
     {
-        record(&mut scores, "farewell", CONF_FAREWELL, None, None);
+        record(scores, "farewell", CONF_FAREWELL, None, None);
     }
     if NATURAL_EXIT_PHRASES
         .iter()
         .any(|phrase| user_input_lower.contains(phrase))
     {
-        record(&mut scores, "farewell", CONF_FAREWELL, None, None);
+        record(scores, "farewell", CONF_FAREWELL, None, None);
     }
 
-    // ---- Scorer 6: gratitude ----
     let gratitude_tokens: Vec<String> = user_input_lower
         .split_whitespace()
         .map(|token| {
@@ -636,59 +590,56 @@ pub fn detect_conversation_intent(user_input: &str, profile: Option<&Traits>) ->
             gratitude_tokens.iter().any(|token| token == pattern)
         }
     }) {
-        record(&mut scores, "gratitude", CONF_GRATITUDE, None, None);
+        record(scores, "gratitude", CONF_GRATITUDE, None, None);
     }
 
-    // ---- Scorer 7: confusion ----
     if CONFUSION_PATTERNS
         .iter()
         .any(|pattern| user_input_lower.contains(pattern))
     {
-        record(&mut scores, "confusion", CONF_CONFUSION, None, None);
+        record(scores, "confusion", CONF_CONFUSION, None, None);
     }
+}
 
-    // ---- Scorer 8: practice request ----
+/// An explicit practice request.
+fn score_practice_request(scores: &mut IndexMap<String, Score>, user_input_lower: &str) {
     if PRACTICE_REQUEST_PATTERNS
         .iter()
         .any(|pattern| user_input_lower.contains(pattern))
     {
-        record(&mut scores, "practice_request", CONF_PRACTICE, None, None);
+        record(scores, "practice_request", CONF_PRACTICE, None, None);
     }
+}
 
-    // ---- Scorer 9: help request ----
+/// Help patterns and generic Python asks. Returns whether help patterns fired.
+fn score_help_requests(scores: &mut IndexMap<String, Score>, user_input_lower: &str) -> bool {
     let help_from_patterns = HELP_PATTERNS
         .iter()
         .any(|pattern| user_input_lower.contains(pattern));
     if help_from_patterns {
-        record(&mut scores, "help_request", CONF_HELP, None, None);
+        record(scores, "help_request", CONF_HELP, None, None);
     }
-
-    // ---- Scorer 10: generic Python learning request ----
     if generic_python_patterns
         .iter()
         .any(|pattern| user_input_lower.contains(pattern))
     {
-        record(&mut scores, "help_request", CONF_GENERIC_PYTHON, None, None);
+        record(scores, "help_request", CONF_GENERIC_PYTHON, None, None);
+    }
+    help_from_patterns
+}
+
+/// Yes / no / exit answers, first exact, then at the word level.
+fn score_yes_no(scores: &mut IndexMap<String, Score>, normalized: &str) {
+    if YES_SET.contains(normalized) {
+        record(scores, "yes_no", CONF_YES_NO, None, Some("yes".into()));
+    }
+    if NO_SET.contains(normalized) {
+        record(scores, "yes_no", CONF_YES_NO, None, Some("no".into()));
+    }
+    if EXIT_SET.contains(normalized) {
+        record(scores, "yes_no", CONF_YES_NO, None, Some("exit".into()));
     }
 
-    // ---- Scorer 11: yes / no / exit ----
-    if YES_SET.contains(&normalized) {
-        record(&mut scores, "yes_no", CONF_YES_NO, None, Some("yes".into()));
-    }
-    if NO_SET.contains(&normalized) {
-        record(&mut scores, "yes_no", CONF_YES_NO, None, Some("no".into()));
-    }
-    if EXIT_SET.contains(&normalized) {
-        record(
-            &mut scores,
-            "yes_no",
-            CONF_YES_NO,
-            None,
-            Some("exit".into()),
-        );
-    }
-
-    // ---- Scorer 11b: casual yes / no (word level) ----
     let normalized_tokens: Vec<&str> = normalized.split_whitespace().collect();
     let yes_hits = normalized_tokens
         .iter()
@@ -697,75 +648,57 @@ pub fn detect_conversation_intent(user_input: &str, profile: Option<&Traits>) ->
         .iter()
         .any(|token| NO_WORDS.contains(token));
     if no_hits && !yes_hits {
-        record(
-            &mut scores,
-            "yes_no",
-            CONF_YES_NO - 0.05,
-            None,
-            Some("no".into()),
-        );
-    } else if yes_hits && !no_hits && !user_said_no(&normalized) && !is_mixed_yes_no(&normalized) {
-        record(
-            &mut scores,
-            "yes_no",
-            CONF_YES_NO - 0.05,
-            None,
-            Some("yes".into()),
-        );
+        record(scores, "yes_no", CONF_YES_NO - 0.05, None, Some("no".into()));
+    } else if yes_hits && !no_hits && !user_said_no(normalized) && !is_mixed_yes_no(normalized) {
+        record(scores, "yes_no", CONF_YES_NO - 0.05, None, Some("yes".into()));
     }
+}
 
-    // ---- Scorer 12: general question patterns ----
+/// Direct questions are general questions.
+fn score_question(scores: &mut IndexMap<String, Score>, user_input_lower: &str) {
     if QUESTION_REGEXES
         .iter()
-        .any(|regex| regex.is_match(&user_input_lower))
+        .any(|regex| regex.is_match(user_input_lower))
     {
-        record(
-            &mut scores,
-            "general_question",
-            CONF_GENERAL_QUESTION,
-            None,
-            None,
-        );
+        record(scores, "general_question", CONF_GENERAL_QUESTION, None, None);
     }
+}
 
-    // ---- Scorer 13: uncertain ----
+/// Uncertain, defer, repeat and clarification hints.
+fn score_recovery_intents(scores: &mut IndexMap<String, Score>, user_input_lower: &str) {
     if UNCERTAIN_RESPONSES
         .iter()
         .any(|phrase| user_input_lower.contains(phrase))
     {
-        record(&mut scores, "uncertain", CONF_UNCERTAIN, None, None);
+        record(scores, "uncertain", CONF_UNCERTAIN, None, None);
     }
-
-    // ---- Scorer 14: defer ----
     if DEFER_PATTERNS
         .iter()
         .any(|phrase| user_input_lower.contains(phrase))
     {
-        record(&mut scores, "defer", CONF_DEFER, None, None);
+        record(scores, "defer", CONF_DEFER, None, None);
     }
-
-    // ---- Scorer 15: repeat ----
     if REPEAT_REQUEST_PATTERNS
         .iter()
         .any(|phrase| user_input_lower.contains(phrase))
     {
-        record(&mut scores, "repeat_request", CONF_REPEAT, None, None);
+        record(scores, "repeat_request", CONF_REPEAT, None, None);
     }
-
-    // ---- Scorer 16: clarification ----
     if CLARIFICATION_PATTERNS
         .iter()
         .any(|phrase| user_input_lower.contains(phrase))
     {
-        record(&mut scores, "clarification", CONF_CLARIFICATION, None, None);
+        record(scores, "clarification", CONF_CLARIFICATION, None, None);
     }
+}
 
-    // ---- Scorer 17: memory ----
+/// Memory requests, with short-word and "about me" fallbacks.
+fn score_memory(scores: &mut IndexMap<String, Score>, user_input_lower: &str) {
     if MEMORY_CLARIFICATION_PATTERNS
         .iter()
         .any(|phrase| user_input_lower.contains(phrase))
     {
-        record(&mut scores, "memory_manage", CONF_MEMORY, None, None);
+        record(scores, "memory_manage", CONF_MEMORY, None, None);
     }
 
     let memory_request_hit = MEMORY_REQUEST_PATTERNS
@@ -779,7 +712,7 @@ pub fn detect_conversation_intent(user_input: &str, profile: Option<&Traits>) ->
             .any(|phrase| user_input_lower.contains(phrase));
 
     if memory_request_hit {
-        record(&mut scores, "memory_request", CONF_MEMORY, None, None);
+        record(scores, "memory_request", CONF_MEMORY, None, None);
     } else if user_input_lower
         .split_whitespace()
         .any(|word| MEMORY_SHORT_WORDS.contains(&word))
@@ -788,7 +721,7 @@ pub fn detect_conversation_intent(user_input: &str, profile: Option<&Traits>) ->
             .iter()
             .any(|phrase| user_input_lower.contains(phrase))
         {
-            record(&mut scores, "memory_request", CONF_MEMORY_SHORT, None, None);
+            record(scores, "memory_request", CONF_MEMORY_SHORT, None, None);
         }
     } else {
         let scrubbed = user_input_lower.replace([',', '!'], " ");
@@ -802,17 +735,13 @@ pub fn detect_conversation_intent(user_input: &str, profile: Option<&Traits>) ->
         let about_me =
             user_input_lower.contains("about me") || user_input_lower.contains("about myself");
         if (about_hit && ask_hit) || about_me {
-            record(&mut scores, "memory_request", CONF_MEMORY, None, None);
+            record(scores, "memory_request", CONF_MEMORY, None, None);
         }
     }
+}
 
-    // Boost help when several help signals fire together.
-    if help_from_beginner && help_from_patterns {
-        if let Some(help) = scores.get_mut("help_request") {
-            help.confidence = CONF_HELP_BOOST;
-        }
-    }
-
+/// Let a stronger real intent win over a bare topic or social opener.
+fn prefer_intents(scores: &mut IndexMap<String, Score>, user_input_lower: &str) {
     // Prefer a real request over a social opener.
     let social_fired: Vec<String> = SOCIAL_INTENTS
         .iter()
@@ -872,6 +801,83 @@ pub fn detect_conversation_intent(user_input: &str, profile: Option<&Traits>) ->
             scores.shift_remove("topic_request");
         }
     }
+}
+
+/// Analyse input and return the best-matching intent.
+pub fn detect_conversation_intent(user_input: &str, profile: Option<&Traits>) -> Intent {
+    let _ = profile;
+
+    let user_input_lower = user_input.trim().to_lowercase();
+    let normalized = normalize_answer(&user_input_lower);
+
+    if user_input_lower.is_empty() {
+        let reply = handle_empty_input(user_input);
+        assistant_reply(reply.text.as_deref().unwrap_or(""));
+        return Intent {
+            intent: "empty".into(),
+            ..Default::default()
+        };
+    }
+
+    if user_input_lower.chars().count() > 10000 {
+        let recovery = handle_unrecognized_input(user_input);
+        assistant_reply(&render_recovery(&recovery));
+        return Intent {
+            intent: recovery.intent.clone(),
+            recovery: Some(recovery),
+            ..Default::default()
+        };
+    }
+
+    if YES_SET.contains(&normalized) {
+        return Intent {
+            intent: "yes_no".into(),
+            answer: Some("yes".into()),
+            ..Default::default()
+        };
+    }
+    if NO_SET.contains(&normalized) {
+        return Intent {
+            intent: "yes_no".into(),
+            answer: Some("no".into()),
+            ..Default::default()
+        };
+    }
+    if EXIT_SET.contains(&normalized) {
+        return Intent {
+            intent: "yes_no".into(),
+            answer: Some("exit".into()),
+            ..Default::default()
+        };
+    }
+    if DEFER_SET.contains(&normalized) {
+        return Intent {
+            intent: "defer".into(),
+            ..Default::default()
+        };
+    }
+
+    let user_input_clean = remove_command_prefix(&user_input_lower);
+    let mut scores: IndexMap<String, Score> = IndexMap::new();
+
+    score_topic_request(&mut scores, &user_input_lower, &user_input_clean);
+    let help_from_beginner = score_beginner_help(&mut scores, &user_input_lower);
+    score_social_openers(&mut scores, &user_input_lower);
+    score_practice_request(&mut scores, &user_input_lower);
+    let help_from_patterns = score_help_requests(&mut scores, &user_input_lower);
+    score_yes_no(&mut scores, &normalized);
+    score_question(&mut scores, &user_input_lower);
+    score_recovery_intents(&mut scores, &user_input_lower);
+    score_memory(&mut scores, &user_input_lower);
+
+    // Boost help when several help signals fire together.
+    if help_from_beginner && help_from_patterns {
+        if let Some(help) = scores.get_mut("help_request") {
+            help.confidence = CONF_HELP_BOOST;
+        }
+    }
+
+    prefer_intents(&mut scores, &user_input_lower);
 
     let named_topic = scores
         .get("topic_request")

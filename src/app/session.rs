@@ -8,21 +8,9 @@ use crate::memory::context;
 use crate::memory::store;
 use crate::plugins;
 use crate::static_database as data;
-use crate::static_database::TOPICS;
 
-use super::topics::show_topic_menu;
-use super::reply::print_global_separator;
-
-fn topic_name(number: &str) -> Option<String> {
-    data::lookup(TOPICS, number).map(|name| (*name).to_string())
-}
-
-fn topic_number(topic: &str) -> Option<String> {
-    data::topic_name_to_number()
-        .into_iter()
-        .find(|(name, _)| *name == topic)
-        .map(|(_, number)| number.to_string())
-}
+use super::catalog::show_catalog;
+use super::reply::{announce_switch, print_global_separator, DEFER_OPENING};
 
 /// Map yes/no/defer/exit/topic answers for the teach prompt.
 fn handle_topic_switch(answer: &str, current_choice: &str) -> (String, Option<String>) {
@@ -31,10 +19,10 @@ fn handle_topic_switch(answer: &str, current_choice: &str) -> (String, Option<St
     }
 
     if answer == "no" {
-        let current = topic_name(current_choice).unwrap_or_default();
+        let current = data::topic_name(current_choice).unwrap_or("");
         console::say(&format!("\n🔹 Okay, skipping {}.", current));
         context::set_state("menu");
-        let next_choice = show_topic_menu("Which topic would you like instead?");
+        let next_choice = show_catalog("Which topic would you like instead?");
         if next_choice == "exit" {
             return ("exit".to_string(), None);
         }
@@ -42,17 +30,17 @@ fn handle_topic_switch(answer: &str, current_choice: &str) -> (String, Option<St
     }
 
     if answer == "defer" {
-        console::say("\n🤖 No problem! Take your time — I'll be here when you're ready.");
+        console::say(DEFER_OPENING);
         console::say("   • Type 'continue', 'ready', or \"let's go\" to resume this topic");
         console::say("   • Or type 'show topics' to browse other topics");
         store::remember_defer();
         return ("defer".to_string(), Some(current_choice.to_string()));
     }
 
-    if let Some(number) = topic_number(answer) {
-        console::say(&format!("\n🎯 Switching to {}!", answer));
+    if let Some(number) = data::topic_number(answer) {
+        announce_switch(answer);
         context::set_pending_topic(None);
-        return ("continue".to_string(), Some(number));
+        return ("continue".to_string(), Some(number.to_string()));
     }
 
     ("continue".to_string(), Some(current_choice.to_string()))
@@ -67,24 +55,24 @@ fn handle_learn_more_answer(answer: &str, current_choice: &str) -> (String, Opti
         return ("exit".to_string(), None);
     }
     if answer == "defer" {
-        console::say("\n🤖 No problem! Take your time — I'll be here when you're ready.");
+        console::say(DEFER_OPENING);
         console::say("   • Type 'continue', 'ready', or \"let's go\" to resume");
         console::say("   • Or type 'show topics' to browse topics");
         store::remember_defer();
         return ("defer".to_string(), Some(current_choice.to_string()));
     }
-    if let Some(number) = topic_number(answer) {
-        console::say(&format!("\n🎯 Switching to {}!", answer));
+    if let Some(number) = data::topic_number(answer) {
+        announce_switch(answer);
         context::set_pending_topic(None);
-        return ("switch".to_string(), Some(number));
+        return ("switch".to_string(), Some(number.to_string()));
     }
     ("menu".to_string(), Some(current_choice.to_string()))
 }
 
-/// Main teaching loop: ask → teach → continue/exit.
-pub fn run_teaching_loop(mut topic_choice: String) {
+/// Main session loop: ask → teach → continue/exit.
+pub fn run_session_loop(mut topic_choice: String) {
     loop {
-        let selected_topic = topic_name(&topic_choice).unwrap_or_default();
+        let selected_topic = data::topic_name(&topic_choice).unwrap_or("").to_string();
         console::say(&format!(
             "\n🎯 Excellent choice! You selected: {}",
             selected_topic
@@ -107,7 +95,7 @@ pub fn run_teaching_loop(mut topic_choice: String) {
             continue;
         }
 
-        let selected_topic = topic_name(&topic_choice).unwrap_or_default();
+        let selected_topic = data::topic_name(&topic_choice).unwrap_or("").to_string();
         console::say(&format!("\n📖 Teaching {}...", selected_topic));
         context::set_state("topic");
         context::mark_topic_taught(&selected_topic);
@@ -117,9 +105,9 @@ pub fn run_teaching_loop(mut topic_choice: String) {
 
         if let Some(pending) = context::get_pending_topic() {
             context::set_pending_topic(None);
-            if let Some(number) = topic_number(&pending) {
-                console::say(&format!("\n🎯 Switching to {}!", pending));
-                topic_choice = number;
+            if let Some(number) = data::topic_number(&pending) {
+                announce_switch(&pending);
+                topic_choice = number.to_string();
                 continue;
             }
         }
@@ -141,7 +129,7 @@ pub fn run_teaching_loop(mut topic_choice: String) {
             _ => {}
         }
 
-        let choice = show_topic_menu("Which topic would you like to learn next?");
+        let choice = show_catalog("Which topic would you like to learn next?");
         if choice == "exit" {
             return;
         }
@@ -161,19 +149,10 @@ pub fn print_farewell_message() {
     }
     print_global_separator();
 
-    store::remember_session_end(
-        context::get_learned_topics(),
-        "done",
-        Some(context::get_behavior_delta()),
-    );
-    context::mark_behavior_persisted();
-
-    let goodbye = store::format_memory_summary("goodbye");
-    if !goodbye.is_empty() {
-        console::say(&goodbye);
-    }
+    save_and_say_goodbye("done");
 }
 
+/// Persist the session and print the goodbye memory line.
 fn save_and_say_goodbye(last_state: &str) {
     store::remember_session_end(
         context::get_learned_topics(),
@@ -216,7 +195,7 @@ pub fn run() {
         console::exit_session(console::AppExit::Clean);
     }
 
-    run_teaching_loop(topic_choice);
+    run_session_loop(topic_choice);
     print_farewell_message();
 }
 

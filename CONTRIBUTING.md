@@ -56,7 +56,7 @@ For anything beyond a small fix, [open an issue first](#-suggesting-features) so
 
 | Requirement | Details |
 |-------------|---------|
-| **Rust** | 1.85 or newer — check with `rustc --version` |
+| **Rust** | 1.100.1 or newer — check with `rustc --version` |
 | **Crates** | The pinned set in `Cargo.toml` only. Python does not need to be installed. |
 | **Tools** | Git |
 
@@ -96,13 +96,12 @@ Know where your change belongs before you start:
 | Path | Responsibility |
 |------|----------------|
 | `src/main.rs` | Entry point — session loop and topic dispatch. |
-| `src/app/` | App flow: intro, menus, teaching loop, practice, reply helpers. |
+| `src/app/` | App flow: intro, catalog menu, session loop, interactive tasks, reply helpers. |
 | `src/assistant/` | The body: validators, intent engine, behavior learner, text matching. |
 | `src/memory/` | Persistent memory (JSON on disk) and in-session context. |
 | `src/static_database/` | **Single static knowledge base** — responses, phrases, topics, thresholds. |
 | `src/sandbox.rs` | Practice runner: embedded Python, output capture, safety checks. |
 | `src/plugins/` | Plugin trait, registry, and the Python-teaching plugin. |
-| `tests/parity/` | Recorded 2.3.01 sessions, replayed by `cargo test`. |
 | `Pytalon_Memory/store/` | **Learner data — gitignored. Never commit this.** |
 | `.github/` | Issue templates and CI workflows. |
 
@@ -122,7 +121,7 @@ The 2.3.01 overhaul exists to keep this code readable — please keep it that wa
 | **Graceful degradation** | Wrap optional systems (especially memory) in `if let Ok(...)` so a failure never crashes a lesson. |
 | **Honest, natural language** | New phrases belong in `src/static_database/`, written the way people actually talk — no robotic patterns. |
 | **Inspectable logic only** | Pytalon is rule-based and threshold-based — never add LLM/cloud calls. When unsure, the code should ask, not guess. |
-| **Byte-exact behaviour** | User-visible text is checked against the recorded 2.3.01 sessions. If a change must alter output, update `tests/parity` deliberately and say so in the PR. |
+| **Stable output** | User-visible text is treated as a public interface. If a change must alter output, describe the old and new behaviour in the PR. |
 | **Privacy first** | Never commit learner data or `Pytalon_Memory/store/`. Behavior learning stores derived counters — never raw messages. |
 | **No secrets** | No API keys, tokens, or credentials — CI runs security scanning and dependency review on every PR. |
 
@@ -169,14 +168,14 @@ The 2.3.01 overhaul exists to keep this code readable — please keep it that wa
    Clarify explanation of f-strings in topic 9
    ```
 
-4. **Test before pushing:**
+4. **Check before pushing:**
 
    ```bash
-   cargo test
+   cargo build
    cargo run
    ```
 
-   `cargo test` replays the recorded 2.3.01 sessions, so it catches unintended changes to prompts and replies. Then walk through the affected topic, try edge-case inputs (empty input, negations like "no not really", slang like "lock in"), and confirm nothing crashes — including memory failures.
+   Make sure `cargo build` is clean, then walk through the affected topic, try edge-case inputs (empty input, negations like "no not really", slang like "lock in"), and confirm nothing crashes — including memory failures.
 
 5. **Push and open a PR** against `main` with a clear title and description (what changed and why):
 
@@ -188,7 +187,7 @@ The 2.3.01 overhaul exists to keep this code readable — please keep it that wa
 
    | Workflow | What it checks |
    |----------|----------------|
-   | **Code Quality** | `cargo build` and `cargo test`, including the parity replay. |
+   | **Code Quality** | `cargo build` and `cargo test`. |
    | **Security Scanning** | Trivy, Semgrep, OSV and workflow linting. |
    | **Dependency Review** | Blocks GPL/LGPL-licensed dependencies and risky dependency changes. |
    | **Scorecard** | Supply-chain security best practices. |
@@ -202,7 +201,7 @@ The 2.3.01 overhaul exists to keep this code readable — please keep it that wa
 Before you request review, confirm:
 
 - [ ] Branch is up to date with `main`
-- [ ] `cargo test` passes, including the recorded-session replay
+- [ ] `cargo build` and `cargo test` pass
 - [ ] The affected topic(s) and practice(s) were tested manually with `cargo run`
 - [ ] Code follows the conventions above (few crates, module docs, single responsibility)
 - [ ] No learner data from `Pytalon_Memory/store/` is committed

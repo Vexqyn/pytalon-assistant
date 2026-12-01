@@ -8,7 +8,8 @@ use crate::memory::context;
 use crate::static_database as data;
 use crate::static_database::app_identity::{CATEGORY, DESCRIPTION, NAME, VERSION};
 
-use super::topics::show_topic_menu;
+use super::catalog::show_catalog;
+use super::reply::DEFER_OPENING;
 
 /// Print Pytalon's introduction — only place this text lives.
 pub fn print_introduction() {
@@ -57,13 +58,6 @@ struct OpeningState {
     topic_choice: Option<String>,
 }
 
-fn topic_number(topic: &str) -> Option<&'static str> {
-    data::topic_name_to_number()
-        .into_iter()
-        .find(|(name, _)| *name == topic)
-        .map(|(_, number)| number)
-}
-
 fn handle_yes_no_opening(intent: &crate::assistant::intent::Intent) -> Action {
     match intent.answer.as_deref() {
         Some("yes") => {
@@ -88,6 +82,17 @@ fn dispatch_intent(
     intent: &crate::assistant::intent::Intent,
     state: &mut OpeningState,
 ) -> Action {
+    // Menu phrases like "show topics" also match help patterns, but the learner
+    // wants the catalog, not the generic capability blurb. Break so the loop
+    // falls through to `show_catalog`.
+    let lowered = user_response.to_lowercase();
+    if data::intent_settings::TOPIC_MENU_PHRASES
+        .iter()
+        .any(|phrase| lowered.contains(phrase))
+    {
+        return Action::Break;
+    }
+
     match intent.intent.as_str() {
         "memory_request" => {
             crate::memory::store::handle_memory_ask(&user_response.to_lowercase());
@@ -108,7 +113,7 @@ fn dispatch_intent(
         }
         "topic_request" => {
             if let Some(topic) = intent.topic.as_deref() {
-                if let Some(number) = topic_number(topic) {
+                if let Some(number) = data::topic_number(topic) {
                     console::say(&format!("\n🎯 Let's jump straight into {}!", topic));
                     state.topic_choice = Some(number.to_string());
                     context::set_state("topic");
@@ -150,9 +155,10 @@ fn dispatch_intent(
             Action::Continue
         }
         "defer" => {
-            reply_and_remember(
-                "\n🤖 No problem! Take your time — I'll be here when you're ready.\n   • Type 'continue', 'ready', or \"let's go\" to resume\n   • Or type 'show topics' to browse again",
-            );
+            reply_and_remember(&format!(
+                "{}\n   • Type 'continue', 'ready', or \"let's go\" to resume\n   • Or type 'show topics' to browse again",
+                DEFER_OPENING
+            ));
             Action::Continue
         }
         "clarification" => {
@@ -275,7 +281,7 @@ pub fn get_initial_topic_choice() -> String {
     }
 
     context::set_state("menu");
-    let topic_choice = show_topic_menu("Which topic would you like to start with?");
+    let topic_choice = show_catalog("Which topic would you like to start with?");
 
     if topic_choice == "exit" {
         return "exit".to_string();

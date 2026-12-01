@@ -33,16 +33,10 @@ const CONVERSATION_ONLY_INTENTS: &[&str] = &[
 
 /// Lowercase and strip punctuation so two answers can be compared directly.
 pub fn canon_phrase(phrase: &str) -> String {
-    let lowered = phrase.trim().to_lowercase();
-    let mut cleaned = String::with_capacity(lowered.len());
-    for ch in lowered.chars() {
-        if ch.is_alphanumeric() || ch.is_whitespace() || ch == '\'' {
-            cleaned.push(ch);
-        } else {
-            cleaned.push(' ');
-        }
-    }
-    cleaned.split_whitespace().collect::<Vec<_>>().join(" ")
+    super::text::words_only(phrase)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 pub fn normalize_answer(text: &str) -> String {
@@ -317,10 +311,95 @@ fn observe_answer(answer: &str) {
     }
 }
 
-// ==========================================================
-// YES / NO / DEFER / EXIT
-// ==========================================================
+/// If the detected intent is a memory request, answer it and report that we did.
+fn answered_memory_request(intent: &str, text: &str) -> bool {
+    if intent == "memory_request" {
+        crate::memory::store::handle_memory_ask(text);
+        return true;
+    }
+    false
+}
 
+/// What to do after input that looks like a side request, not a plain answer.
+enum SideStep {
+    /// Ask the current prompt again.
+    Retry,
+    /// The learner asked to switch to this topic instead.
+    Switch(String),
+    /// Not a side request — fall through to the yes/no scoring.
+    None,
+}
+
+/// Handle a side request (memory, rename, or topic switch) that arrived
+/// instead of a plain yes/no answer.
+fn handle_side_request(normalized: &str, raw_input: &str) -> SideStep {
+    if looks_like_simple_answer(normalized) && !wants_memory_report(raw_input) {
+        return SideStep::None;
+    }
+
+    let requested = super::intent::detect_conversation_intent(raw_input, None);
+
+    if answered_memory_request(&requested.intent, raw_input) {
+        return SideStep::Retry;
+    }
+    if let Some(new_name) = crate::memory::store::try_extract_rename(raw_input) {
+        let (_profile, message) = crate::memory::store::rename_learner(&new_name);
+        console::say(&format!("\n{}", message));
+        return SideStep::Retry;
+    }
+    if requested.intent == "memory_manage" {
+        console::say(
+            "\nI only autosave name and progress on this computer. Say \"what do you remember?\" to view them.",
+        );
+        return SideStep::Retry;
+    }
+    if requested.intent == "topic_request" {
+        if let Some(topic) = requested.topic.clone() {
+            let switch_raw = console::ask(&format!(
+                "\n No problem! Want to switch to {} instead? (yes/no): ",
+                topic
+            ))
+            .trim()
+            .to_lowercase();
+            let switch_norm = normalize_answer(&switch_raw);
+            if set_contains(&YES_SET, &switch_norm) || contains_affirmative_phrase(&switch_norm) {
+                crate::memory::context::set_pending_topic(Some(&topic));
+                return SideStep::Switch(topic);
+            }
+            return SideStep::Retry;
+        }
+    }
+    if CONVERSATION_ONLY_INTENTS.contains(&requested.intent.as_str()) {
+        return SideStep::Retry;
+    }
+    SideStep::None
+}
+
+/// Handle a non-numeric menu answer that is really a request (memory, help, or
+/// small talk). Returns true when the loop should ask again.
+fn handle_menu_request(choice: &str) -> bool {
+    let intent = super::intent::detect_conversation_intent(choice, None);
+
+    if answered_memory_request(&intent.intent, choice) {
+        return true;
+    }
+    if intent.intent == "memory_manage" {
+        console::say(
+            "\nI only autosave name and progress on this computer. Say \"what do you remember?\" to view them.",
+        );
+        return true;
+    }
+    if intent.intent == "help_request" {
+        console::say("\n🤖 Sure! Type a topic number below, or 'exit' to leave.");
+        return true;
+    }
+    if CONVERSATION_ONLY_INTENTS.contains(&intent.intent.as_str()) {
+        return true;
+    }
+    false
+}
+
+/// Read a line and resolve it to yes / no / exit, or a topic switch.
 fn valid_input(prompt: &str) -> String {
     loop {
         let raw_input = console::ask(prompt).trim().to_lowercase();
@@ -369,49 +448,10 @@ fn valid_input(prompt: &str) -> String {
             return "yes".to_string();
         }
 
-        if !looks_like_simple_answer(&normalized) || wants_memory_report(&raw_input) {
-            let requested = super::intent::detect_conversation_intent(&raw_input, None);
-
-            if requested.intent == "memory_request" {
-                crate::memory::store::handle_memory_ask(&raw_input);
-                continue;
-            }
-
-            if let Some(new_name) = crate::memory::store::try_extract_rename(&raw_input) {
-                let (_profile, message) = crate::memory::store::rename_learner(&new_name);
-                console::say(&format!("\n{}", message));
-                continue;
-            }
-
-            if requested.intent == "memory_manage" {
-                console::say(
-                    "\nI only autosave name and progress on this computer. Say \"what do you remember?\" to view them.",
-                );
-                continue;
-            }
-
-            if requested.intent == "topic_request" {
-                if let Some(topic) = requested.topic.clone() {
-                    let switch_raw = console::ask(&format!(
-                        "\n No problem! Want to switch to {} instead? (yes/no): ",
-                        topic
-                    ))
-                    .trim()
-                    .to_lowercase();
-                    let switch_norm = normalize_answer(&switch_raw);
-                    if set_contains(&YES_SET, &switch_norm)
-                        || contains_affirmative_phrase(&switch_norm)
-                    {
-                        crate::memory::context::set_pending_topic(Some(&topic));
-                        return topic;
-                    }
-                    continue;
-                }
-            }
-
-            if CONVERSATION_ONLY_INTENTS.contains(&requested.intent.as_str()) {
-                continue;
-            }
+        match handle_side_request(&normalized, &raw_input) {
+            SideStep::Retry => continue,
+            SideStep::Switch(topic) => return topic,
+            SideStep::None => {}
         }
 
         let compare_text = if normalized.is_empty() {
@@ -482,10 +522,7 @@ pub fn get_global_valid_input(prompt: &str) -> String {
     answer
 }
 
-// ==========================================================
-// MENU CHOICE
-// ==========================================================
-
+/// Read a catalog number within `min_val..=max_val`, retrying on anything else.
 fn menu_choice(prompt: &str, min_val: i64, max_val: i64) -> String {
     loop {
         let choice = console::ask(prompt).trim().to_lowercase();
@@ -512,26 +549,9 @@ fn menu_choice(prompt: &str, min_val: i64, max_val: i64) -> String {
         if !choice.is_empty()
             && !is_digits
             && (!looks_like_simple_answer(&choice) || wants_memory_report(&choice))
+            && handle_menu_request(&choice)
         {
-            let memory_intent = super::intent::detect_conversation_intent(&choice, None);
-
-            if memory_intent.intent == "memory_request" {
-                crate::memory::store::handle_memory_ask(&choice);
-                continue;
-            }
-            if memory_intent.intent == "memory_manage" {
-                console::say(
-                    "\nI only autosave name and progress on this computer. Say \"what do you remember?\" to view them.",
-                );
-                continue;
-            }
-            if memory_intent.intent == "help_request" {
-                console::say("\n🤖 Sure! Type a topic number below, or 'exit' to leave.");
-                continue;
-            }
-            if CONVERSATION_ONLY_INTENTS.contains(&memory_intent.intent.as_str()) {
-                continue;
-            }
+            continue;
         }
 
         if choice.is_empty() {
@@ -563,10 +583,7 @@ pub fn get_global_menu_choice(prompt: &str, min_val: i64, max_val: i64) -> Strin
     answer
 }
 
-// ==========================================================
-// EXAMPLES PHASE
-// ==========================================================
-
+/// Read a yes / no answer for the examples phase, retrying on anything else.
 fn examples_valid_input(prompt: &str) -> String {
     loop {
         let raw_input = console::ask(prompt).trim().to_lowercase();
@@ -586,8 +603,7 @@ fn examples_valid_input(prompt: &str) -> String {
 
         if !raw_input.is_empty() {
             let mem_intent = super::intent::detect_conversation_intent(&raw_input, None);
-            if mem_intent.intent == "memory_request" {
-                crate::memory::store::handle_memory_ask(&raw_input);
+            if answered_memory_request(&mem_intent.intent, &raw_input) {
                 continue;
             }
         }
