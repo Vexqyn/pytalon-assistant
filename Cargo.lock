@@ -1369,13 +1369,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "malachite-base"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1670019dae28ce187d8063adaa119a255dd4ebccd65687d8a331293190e3969f"
+dependencies = [
+ "hashbrown 0.16.1",
+ "itertools 0.14.0",
+ "libm",
+ "ryu",
+]
+
+[[package]]
 name = "malachite-bigint"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47d673b71d4521ba5ca045cd23d62eda6b321474ff231d6a1698cc9b892851f2"
 dependencies = [
- "malachite-base",
- "malachite-nz",
+ "malachite-base 0.12.0",
+ "malachite-nz 0.12.0",
+ "num-integer",
+ "num-traits",
+ "paste",
+]
+
+[[package]]
+name = "malachite-bigint"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bb1088b157465cf5c93ee088c60c72825307d62a60e78b2263aa45d84f5cbe5e"
+dependencies = [
+ "malachite-base 0.15.0",
+ "malachite-nz 0.15.0",
  "num-integer",
  "num-traits",
  "paste",
@@ -1389,7 +1414,20 @@ checksum = "ec0b3ad1a8d2a722fbfad2e1fc7c5044f7ab38e027240cfbcb086a62ca95c9c2"
 dependencies = [
  "itertools 0.14.0",
  "libm",
- "malachite-base",
+ "malachite-base 0.12.0",
+ "wide 1.7.1",
+]
+
+[[package]]
+name = "malachite-nz"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b9522dacf7850e1cf1ca325ee57fe5e29d35f4929365acf233af363f65cf8c5"
+dependencies = [
+ "bytemuck",
+ "itertools 0.14.0",
+ "libm",
+ "malachite-base 0.15.0",
  "wide 1.7.1",
 ]
 
@@ -1401,8 +1439,8 @@ checksum = "7841d36b3f5d39f1c65d4bcc45cb104fde66cf7eafc10da3922483fa2847cb94"
 dependencies = [
  "itertools 0.14.0",
  "libm",
- "malachite-base",
- "malachite-nz",
+ "malachite-base 0.12.0",
+ "malachite-nz 0.12.0",
 ]
 
 [[package]]
@@ -1973,7 +2011,7 @@ checksum = "bc10e50b7a1f2cc3887e983721cb51fc7574be0066c84bff3ef9e5c096e8d6d5"
 dependencies = [
  "libc",
  "libm",
- "malachite-bigint",
+ "malachite-bigint 0.15.0",
  "num-complex",
  "num-integer",
  "num-traits",
@@ -1986,7 +2024,7 @@ dependencies = [
  "chrono",
  "crc32fast",
  "indexmap",
- "malachite-bigint",
+ "malachite-bigint 0.15.0",
  "regex",
  "rustpython",
  "rustpython-ruff_python_ast",
@@ -2347,7 +2385,7 @@ dependencies = [
  "indexmap",
  "itertools 0.15.0",
  "log",
- "malachite-bigint",
+ "malachite-bigint 0.12.0",
  "memchr",
  "num-complex",
  "num-traits",
@@ -2379,8 +2417,8 @@ dependencies = [
  "libc",
  "libz-rs-sys",
  "lock_api",
- "malachite-base",
- "malachite-bigint",
+ "malachite-base 0.12.0",
+ "malachite-bigint 0.12.0",
  "malachite-q",
  "md-5",
  "memchr",
@@ -2427,7 +2465,7 @@ dependencies = [
  "bitflagset",
  "itertools 0.15.0",
  "lz4_flex",
- "malachite-bigint",
+ "malachite-bigint 0.12.0",
  "num-complex",
  "num-traits",
  "rustpython-ruff_source_file",
@@ -2636,7 +2674,7 @@ dependencies = [
  "indexmap",
  "itertools 0.15.0",
  "libc",
- "malachite-bigint",
+ "malachite-bigint 0.12.0",
  "memchr",
  "mt19937",
  "num-complex",
@@ -2701,7 +2739,7 @@ dependencies = [
  "jiff 0.2.46",
  "libc",
  "log",
- "malachite-bigint",
+ "malachite-bigint 0.12.0",
  "memchr",
  "num-complex",
  "num-integer",
