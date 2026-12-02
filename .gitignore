@@ -38,8 +38,11 @@ Pytalon_Memory/store/
 # CodeQL / security scan artifacts
 *.sarif
 results.sarif
+results.json
 codeql-results/
+codeql-database/
 .codeql/
+_codeql_detected_source_root
 
 # Rust coverage output
 *.profraw

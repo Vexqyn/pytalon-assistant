@@ -94,7 +94,8 @@ Four scanners running in parallel:
   The old `semgrep/semgrep-action@v1` wrapper is deprecated and is no longer used.
 - **Actionlint** — lints the workflow files in this folder themselves.
 - **OSV-Scanner** — Google's official reusable workflow for dependency
-  vulnerabilities.
+  vulnerabilities. Accepted advisories are listed with a reason and an expiry
+  date in [`osv-scanner.toml`](../../osv-scanner.toml) at the repository root.
 
 All SARIF output is uploaded to *Security → Code scanning*.
 
@@ -177,6 +178,9 @@ If you add a new workflow, prefer a **fixed version** over a floating ref like
 | Symptom | Likely cause / fix |
 | --- | --- |
 | CodeQL fails with *"No Python code found"* | CodeQL **default setup** is still enabled. Turn it off (see setup step 3). |
+| CodeQL fails with *"analyses from advanced configurations cannot be processed when the default setup is enabled"* | Same cause: **default setup** is on. Turn it off (see setup step 3) so `codeql.yml` is the only configuration. |
+| Actionlint reports *"runtime node20 is deprecated"* | An action still runs on Node 20. Bump it to its Node 24 version (e.g. `actions/checkout@v6`, `actions/dependency-review-action@v5`). |
+| OSV-Scanner fails on a crate with no available fix | If it is an accepted, non-exploitable advisory, add it to `osv-scanner.toml` with a `reason` and `ignoreUntil`. |
 | A workflow never runs at all | Actions are disabled for the repository, or the branch is not `main` / `develop`. |
 | *Dependency Review* says it is unsupported | It needs GHAS on private repositories; it is free on public ones. |
 | Scorecard fails to *publish* results | `publish_results: true` only works for public repositories. |

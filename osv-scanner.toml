@@ -1,0 +1,16 @@
+# OSV-Scanner configuration.
+#
+# Both advisories below are "unmaintained crate" reports (RUSTSEC severity:
+# informational), not exploitable vulnerabilities, and neither has a patched
+# release to upgrade to. They are accepted for a bounded window and revisited
+# before the expiry date.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543" # chrono is unmaintained
+ignoreUntil = 2027-06-01
+reason = "chrono is used only to stamp local session/progress records. No patched release exists (the advisory suggests jiff). Revisit when the timestamp layer is migrated."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0436" # paste is unmaintained
+ignoreUntil = 2027-06-01
+reason = "paste is a compile-time procedural macro pulled in by the embedded RustPython crates; it is not shipped in the binary and cannot be removed without dropping the in-app Python runtime."
