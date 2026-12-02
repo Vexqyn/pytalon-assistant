@@ -29,7 +29,7 @@ indexmap = "2"
 # changed the AST and break its code generator, so the versions are pinned.
 rustpython-ruff_python_ast = "=0.16.5"
 rustpython-ruff_python_parser = "=0.16.5"
-rustpython-ruff_text_size = "=0.16.5"
+rustpython-ruff_text_size = "=0.16.10"
 
 # rustpython-stdlib 0.6.0 passes its BigInt (malachite-bigint 0.12) into
 # pymath, whose wide "0" requirement otherwise floats to a newer, incompatible
