@@ -248,3 +248,227 @@ pub static COMMON_WORDS: &'static [&'static str] = &[
     "was", "were", "been", "being", "have", "has", "had", "does", "did", "doing", "done", "am",
     "art", "area", "thing", "things",
 ];
+
+// --- Compositional small-talk pools -------------------------------------
+// Replies for the small-talk kinds below are assembled from slots rather than
+// picked whole: a status that answers the message, an occasional personal
+// touch, and a question handed back. Sharing pools across turns is what keeps
+// the same kind from repeating the same sentence.
+
+/// Small-talk kinds and the phrases that mark them. The first kind whose
+/// phrase appears in the message wins, so the order is deliberate.
+pub static SMALL_TALK_KINDS: &'static [(&'static str, &'static [&'static str])] = &[
+    (
+        "miss_me",
+        &[
+            "long time no see",
+            "miss me",
+            "missed me",
+            "where have you been",
+            "where you been",
+            "its been a while",
+            "it's been a while",
+        ],
+    ),
+    (
+        "what_are_you_doing",
+        &[
+            "what are you up to",
+            "what you up to",
+            "what are you doing",
+            "whatcha doing",
+            "watcha doing",
+            "are you busy",
+            "what's on your mind",
+            "whats on your mind",
+        ],
+    ),
+    (
+        "anything_new",
+        &[
+            "anything new",
+            "any news",
+            "what's new with you",
+            "whats new with you",
+            "what is new with you",
+            "what's new",
+            "whats new",
+        ],
+    ),
+    (
+        "how_are_you",
+        &[
+            "how are you",
+            "how're you",
+            "how you been",
+            "how have you been",
+            "how are things",
+            "how's it going",
+            "hows it going",
+            "how is it going",
+            "how's life",
+            "hows life",
+            "how is life",
+            "how's your day",
+            "hows your day",
+            "how is your day",
+        ],
+    ),
+    (
+        "you_ok",
+        &[
+            "you good",
+            "you okay",
+            "you alright",
+            "are you okay",
+            "are you alright",
+            "are you good",
+        ],
+    ),
+    (
+        "whats_up",
+        &[
+            "what's up",
+            "whats up",
+            "wassup",
+            "what's good",
+            "whats good",
+        ],
+    ),
+];
+
+/// Per kind: the statuses that answer it, and the questions handed back.
+pub static SMALL_TALK_SLOTS: &'static [(
+    &'static str,
+    &'static [&'static str],
+    &'static [&'static str],
+)] = &[
+    (
+        "anything_new",
+        &[
+            "Not much on my end",
+            "Same old, same old here",
+            "Pretty quiet over here",
+            "Nothing new on my side",
+            "Honestly, not much is new with me",
+        ],
+        &[
+            "What about you — anything new?",
+            "What's new with you?",
+            "Anything going on with you?",
+            "How about your side?",
+        ],
+    ),
+    (
+        "how_are_you",
+        &[
+            "I'm doing great",
+            "I'm good, thanks for asking",
+            "Doing well",
+            "All good on my end",
+            "Pretty good today",
+        ],
+        &[
+            "How about you?",
+            "How's your day going?",
+            "How are you doing?",
+            "What about you?",
+        ],
+    ),
+    (
+        "you_ok",
+        &[
+            "Yeah, I'm good",
+            "All good here",
+            "Yep, I'm fine",
+            "I'm alright, thanks",
+        ],
+        &["What about you?", "You doing okay?", "How about you?"],
+    ),
+    (
+        "whats_up",
+        &[
+            "Not a lot, honestly",
+            "Just hanging out, ready to help",
+            "Same as always — here for you",
+            "Not much, just chilling",
+        ],
+        &[
+            "What's up with you?",
+            "What are you up to?",
+            "So what's going on?",
+        ],
+    ),
+    (
+        "what_are_you_doing",
+        &[
+            "Just hanging out, waiting for a good question",
+            "Nothing much — I'm all yours",
+            "Not busy at all",
+            "Just here, ready to teach some Python",
+        ],
+        &[
+            "What are you up to?",
+            "What's on your mind?",
+            "So what do you want to dig into?",
+        ],
+    ),
+    (
+        "miss_me",
+        &[
+            "Aww, good to see you again",
+            "Hey, it's been a while!",
+            "Missed you too",
+            "Welcome back",
+        ],
+        &[
+            "So what have you been up to?",
+            "What brings you back?",
+            "What are we getting into today?",
+        ],
+    ),
+    (
+        "question",
+        &[
+            "Good question",
+            "Ooh, good one",
+            "Hmm, let me think",
+            "Nice question",
+        ],
+        &[
+            "What exactly are you wondering about?",
+            "What would you like to know?",
+            "What are the details?",
+        ],
+    ),
+];
+
+/// A short personal note about Pytalon, sprinkled in now and then.
+pub static SM_TOUCH: &'static [&'static str] = &[
+    "Still just a bunch of if/else in a trench coat",
+    "Still running on pure logic, no AI under the hood",
+    "Still here, ready when you are",
+    "Your local Python buddy, as always",
+];
+
+/// Emoji used to echo a feeling the learner brought with them.
+pub static SM_MOOD_EMOJI: &'static [(&'static str, &'static str)] = &[
+    ("happiness", "😄"),
+    ("casual", "😄"),
+    ("laughter", "😂"),
+    ("sadness", "💙"),
+    ("anger", "😤"),
+    ("confusion", "🤔"),
+    ("approval", "😎"),
+    ("gratitude", "💙"),
+    ("love", "💖"),
+    ("excitement", "😮"),
+    ("curiosity", "🤔"),
+    ("shock", "😮"),
+    ("confidence", "💪"),
+    ("exhaustion", "😮‍💨"),
+    ("question", "🤔"),
+    ("sarcasm", "😄"),
+    ("mockery", "😄"),
+    ("awkwardness", "😅"),
+];

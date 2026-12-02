@@ -5,15 +5,17 @@ on:
   schedule:
     - cron: '16 13 * * 1'
   push:
-    branches: ["main"]
+    branches: [ main ]
 
+# Scorecard requires a read-only top level and no workflow level env/defaults.
 permissions: read-all
 
 jobs:
   analysis:
     name: Scorecard Analysis
     runs-on: ubuntu-latest
-    if: github.event.repository.default_branch == github.ref_name || github.event_name == 'pull_request'
+    timeout-minutes: 20
+    if: github.event.repository.default_branch == github.ref_name
     permissions:
       security-events: write
       id-token: write
@@ -22,7 +24,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6  # updated from v4.2.2
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
 
@@ -34,8 +36,15 @@ jobs:
           publish_results: true
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v7  # updated from v4.6.1
+        if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: SARIF file
           path: results.sarif
           retention-days: 5
+
+      - name: Upload to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: results.sarif

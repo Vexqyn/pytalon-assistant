@@ -1,0 +1,58 @@
+# CodeQL code scanning for the native Rust build.
+#
+# This repository is pure Rust. GitHub's default setup was configured for
+# "Python, YAML", which found no Python here and failed with "No Python code
+# found". Committing this advanced-setup workflow makes CodeQL analyze Rust
+# instead. Disable default setup in Settings -> Code security so this file is
+# the only configuration (only one CodeQL configuration may be active).
+name: CodeQL
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    - cron: '0 0 * * 0'
+  workflow_dispatch:
+
+# One run per ref; cancel superseded pull-request runs to save CI minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: rust
+
+      # Rust is a compiled language, so CodeQL needs a real build to observe.
+      - name: Build
+        run: cargo build --locked
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:rust"

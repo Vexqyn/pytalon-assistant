@@ -393,10 +393,7 @@ fn handle_menu_request(choice: &str) -> bool {
         console::say("\n🤖 Sure! Type a topic number below, or 'exit' to leave.");
         return true;
     }
-    if CONVERSATION_ONLY_INTENTS.contains(&intent.intent.as_str()) {
-        return true;
-    }
-    false
+    CONVERSATION_ONLY_INTENTS.contains(&intent.intent.as_str())
 }
 
 /// Read a line and resolve it to yes / no / exit, or a topic switch.

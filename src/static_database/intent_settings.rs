@@ -28,10 +28,50 @@ pub static CONVERSATION_INTENTS: &'static [&'static str] = &[
     "farewell",
     "gratitude",
     "greeting",
+    "small_talk",
 ];
 
-pub static HIGH_PRIORITY_INTENTS: &'static [&'static str] =
-    &["clarification", "defer", "general_question", "gratitude"];
+pub static HIGH_PRIORITY_INTENTS: &'static [&'static str] = &[
+    "clarification",
+    "defer",
+    "general_question",
+    "gratitude",
+    "small_talk",
+];
+
+/// Casual chit-chat with Pytalon itself — chatting, not asking for a lesson.
+pub static SMALL_TALK_PATTERNS: &'static [&'static str] = &[
+    "anything new",
+    "what's new with you",
+    "whats new with you",
+    "what is new with you",
+    "how are you",
+    "how're you",
+    "how are things",
+    "how's it going",
+    "hows it going",
+    "how is it going",
+    "how have you been",
+    "how you been",
+    "how's your day",
+    "hows your day",
+    "how is your day",
+    "how's life",
+    "hows life",
+    "how is life",
+    "what are you up to",
+    "what you up to",
+    "are you busy",
+    "you good",
+    "you okay",
+    "you alright",
+    "are you okay",
+    "are you alright",
+    "long time no see",
+    "miss me",
+    "what's on your mind",
+    "whats on your mind",
+];
 
 pub static CONF_YES_NO: f64 = 0.95;
 
@@ -68,6 +108,8 @@ pub static CONF_MEMORY_SHORT: f64 = 0.9;
 pub static CONF_TOPIC_FALLBACK: f64 = 0.7;
 
 pub static CONF_TOPIC_KEYWORD: f64 = 0.7;
+
+pub static CONF_SMALL_TALK: f64 = 0.9;
 
 pub static NATURAL_EXIT_PHRASES: &'static [&'static str] = &[
     "i want to exit",

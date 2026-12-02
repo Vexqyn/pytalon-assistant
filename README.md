@@ -61,7 +61,7 @@
 
 Pytalon is a fully functional, customizable assistant engine built around a modular, plugin-based architecture. The core engine itself is a functional assistant, and Python teaching is simply the first plugin. It is an optional plugin, you can extend Pytalon into any field you want.
 
-The entire system is being written in **Pure Native Rust** and compiles to a single native binary. It runs on its own custom, lightweight matching engine — the same scoring rules as the Python original, reimplemented without a fuzzy-matching library. Everything — from the core engine to the modular plugins — is plain Rust, making the whole system endlessly customizable.
+The entire system is being written in **Pure Native Rust** and compiles to a single native binary. It runs on its own custom, lightweight matching engine — the same scoring rules as the Python original, reimplemented without a similarity-matching library. Everything — from the core engine to the modular plugins — is plain Rust, making the whole system endlessly customizable.
 
 The engine reacts to what you type using explicit rules, curated language patterns, and compile-time data tables. There is no model, no cloud call, and no black box: every response traces back to a rule you can read and change.
 
@@ -109,6 +109,8 @@ Pytalon 2.3.01 comes with a deliberately focused feature set — an assistant en
 | 🐍 **In-app Python code execution (RustPython)** | Runs practice code on an embedded Python interpreter written in pure Rust — no system Python required |
 | 🧠 **Rule-based conversation** | Detects configured intents such as greetings, requests, pauses, and clarifications |
 | 🧰 **Custom response engine** | Uses curated language patterns, configurable rules, and native matching |
+| 🔎 **Typo tolerance** | A lightweight lexical-similarity pass lets intent detection still match when a word is mistyped |
+| 💬 **Compositional small talk** | Assembles small-talk replies from parts — a status, an occasional personal touch, and a question back — instead of picking one canned line, so replies stay varied across turns |
 | 🗂️ **Configurable knowledge** | Keeps phrases, patterns, behavior settings, and application data in data modules under `src/static_database/` |
 | 💾 **Local memory** | Saves selected profile and progress data on your computer |
 | 🎛️ **Behavior adaptation** | Uses derived counters to adjust some openings and prompts |
@@ -138,6 +140,20 @@ The teaching plugin lets you write and run Python right inside Pytalon. That exe
 - Standard library support is frozen into the build, so the runtime is self-contained.
 - The interpreter is pinned to a specific release so parsing and behavior stay stable across builds.
 
+### 💬 Small talk that stays fresh
+
+"how are you", "what's up", or "what are you up to" don't return the same line every time. Pytalon first works out *what kind* of small talk you sent, then **assembles a reply from parts**:
+
+- a **status** chosen for that kind of question,
+- an **occasional personal touch** that only appears on some turns, and
+- a **question back** that keeps the conversation going.
+
+The choice is keyed to an incrementing turn counter with a short repeat-avoidance window, so the same phrase never yields the same reply twice in a row. The result is a conversation that varies and feels composed rather than memorized.
+
+### 🔎 Typo tolerance
+
+Intent detection reads through small misspellings. A lightweight lexical-similarity pass compares what you typed against the known phrases, so `helllo`, `funktions`, or `varible` still land on the right intent instead of falling through to a generic reply.
+
 ---
 
 ## 📦 Dependencies
@@ -153,6 +169,7 @@ Pytalon keeps its dependency list deliberately small — a few well-chosen crate
 | **`regex`** | `1` | Pattern matching inside the rule-based intent engine |
 | **`crc32fast`** | `1` | Fast checksums for memory/journal integrity |
 | **`indexmap`** | `2` | Order-preserving intent scoring, so rule order stays deterministic |
+| **`scirs2-text`** | `0.6.5` | Pure-native-Rust lexical similarity — adds typo tolerance to intent detection, with no ML runtime or FFI |
 
 > The RustPython AST crates and `malachite-bigint` are version-pinned in `Cargo.toml` to keep the embedded interpreter and its integer backend compatible. The release profile is tuned for size (`opt-level = 2`, `strip = true`).
 

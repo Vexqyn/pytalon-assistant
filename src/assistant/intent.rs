@@ -19,7 +19,8 @@ use crate::static_database::validator_settings::{NO_WORDS, YES_WORDS};
 
 use super::behavior::Traits;
 use super::text::{
-    assistant_reply, build_small_talk_reply, is_gibberish, remove_command_prefix, smart_detection,
+    assistant_reply, build_small_talk_reply, clean_token, is_gibberish, remove_command_prefix,
+    smart_detection,
 };
 use super::validators::{
     is_mixed_yes_no, normalize_answer, user_said_no, DEFER_SET, EXIT_SET, NO_SET, YES_SET,
@@ -79,10 +80,9 @@ fn split_patterns(patterns: &'static [&'static str]) -> (Vec<&'static str>, Vec<
 fn match_patterns(text: &str, phrases: &[&str], tokens: &[&str]) -> bool {
     let words: Vec<String> = text
         .split_whitespace()
-        .map(|word| {
-            word.trim_matches(|ch: char| "!?.,".contains(ch))
-                .to_string()
-        })
+        .map(clean_token)
+        .filter(|word| !word.is_empty())
+        .map(str::to_string)
         .collect();
     if tokens
         .iter()
@@ -98,6 +98,7 @@ fn topic_keyword_score(
     user_text: &str,
     user_text_lower: &str,
     user_tokens: &[&str],
+    allow_similarity: bool,
 ) -> f64 {
     let kw_lower = keyword.to_lowercase();
     if kw_lower.contains(' ') {
@@ -114,6 +115,9 @@ fn topic_keyword_score(
         return 1.0;
     }
     if kw_lower.chars().count() < 5 {
+        return 0.0;
+    }
+    if !allow_similarity {
         return 0.0;
     }
     smart_detection(user_text, &kw_lower)
@@ -158,9 +162,15 @@ fn block_common_single(score: f64, topic: &str, user_text_clean: &str, kw_lower:
 
 /// Find the best topic match for a phrase.
 fn check_topic_request(user_text: &str) -> (f64, Option<String>) {
+    // Normalise stray punctuation on every word so a typo like "hello/" reads
+    // the same as "hello" (otherwise a greeting slips into topic matching).
     let user_text_clean = user_text
-        .trim_end_matches(|ch: char| "!?.,".contains(ch))
-        .trim();
+        .split_whitespace()
+        .map(clean_token)
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
     let user_text_lower = user_text.to_lowercase();
 
     if PROTECTED_TOPIC_WORDS.contains(&user_text_clean.to_lowercase().as_str()) {
@@ -173,16 +183,30 @@ fn check_topic_request(user_text: &str) -> (f64, Option<String>) {
         }
     }
 
+    // Similarity matching is only trusted when the sentence actually reads
+    // like a request for a lesson. Otherwise a casual remark can match a topic
+    // keyword by accident (e.g. "anything new from you?" ~ "branching").
+    let looks_like_topic_ask = user_text_clean.split_whitespace().count() <= 3
+        || TOPIC_REQUEST_PATTERNS
+            .iter()
+            .any(|pattern| user_text_lower.contains(pattern))
+        || TEACH_REQUEST_MARKERS
+            .iter()
+            .any(|marker| user_text_lower.contains(marker));
+
     let user_tokens: Vec<&str> = user_text_lower.split_whitespace().collect();
     let mut candidates: Vec<(f64, usize, &str)> = Vec::new();
 
     for (topic, keywords) in TOPIC_KEYWORDS {
-        let mut score = block_common_single(
-            smart_detection(user_text, &topic.to_lowercase()),
-            topic,
-            user_text_clean,
-            "",
-        );
+        let topic_lower = topic.to_lowercase();
+        let topic_name_score = if looks_like_topic_ask {
+            smart_detection(user_text, &topic_lower)
+        } else if user_text_lower.contains(&topic_lower) {
+            1.0
+        } else {
+            0.0
+        };
+        let mut score = block_common_single(topic_name_score, topic, &user_text_clean, "");
 
         for keyword in *keywords {
             let kw_lower = keyword.to_lowercase();
@@ -190,9 +214,15 @@ fn check_topic_request(user_text: &str) -> (f64, Option<String>) {
                 continue;
             }
             let kw_score = block_common_single(
-                topic_keyword_score(keyword, user_text, &user_text_lower, &user_tokens),
+                topic_keyword_score(
+                    keyword,
+                    user_text,
+                    &user_text_lower,
+                    &user_tokens,
+                    looks_like_topic_ask,
+                ),
                 topic,
-                user_text_clean,
+                &user_text_clean,
                 &kw_lower,
             );
             if kw_score > score {
@@ -557,7 +587,7 @@ fn score_social_openers(scores: &mut IndexMap<String, Score>, user_input_lower: 
         .any(|pattern| pattern.contains(' ') && user_input_lower.contains(pattern))
         || user_input_lower
             .split_whitespace()
-            .any(|token| GREETING_PATTERNS.contains(&token));
+            .any(|token| GREETING_PATTERNS.contains(&clean_token(token)));
     if greeting_hit {
         record(scores, "greeting", CONF_GREETING, None, None);
     }
@@ -577,11 +607,9 @@ fn score_social_openers(scores: &mut IndexMap<String, Score>, user_input_lower: 
 
     let gratitude_tokens: Vec<String> = user_input_lower
         .split_whitespace()
-        .map(|token| {
-            token
-                .trim_matches(|ch: char| "!?.,".contains(ch))
-                .to_string()
-        })
+        .map(clean_token)
+        .filter(|token| !token.is_empty())
+        .map(str::to_string)
         .collect();
     if GRATITUDE_PATTERNS.iter().any(|pattern| {
         if pattern.contains(' ') {
@@ -648,9 +676,21 @@ fn score_yes_no(scores: &mut IndexMap<String, Score>, normalized: &str) {
         .iter()
         .any(|token| NO_WORDS.contains(token));
     if no_hits && !yes_hits {
-        record(scores, "yes_no", CONF_YES_NO - 0.05, None, Some("no".into()));
+        record(
+            scores,
+            "yes_no",
+            CONF_YES_NO - 0.05,
+            None,
+            Some("no".into()),
+        );
     } else if yes_hits && !no_hits && !user_said_no(normalized) && !is_mixed_yes_no(normalized) {
-        record(scores, "yes_no", CONF_YES_NO - 0.05, None, Some("yes".into()));
+        record(
+            scores,
+            "yes_no",
+            CONF_YES_NO - 0.05,
+            None,
+            Some("yes".into()),
+        );
     }
 }
 
@@ -660,7 +700,13 @@ fn score_question(scores: &mut IndexMap<String, Score>, user_input_lower: &str) 
         .iter()
         .any(|regex| regex.is_match(user_input_lower))
     {
-        record(scores, "general_question", CONF_GENERAL_QUESTION, None, None);
+        record(
+            scores,
+            "general_question",
+            CONF_GENERAL_QUESTION,
+            None,
+            None,
+        );
     }
 }
 
@@ -738,6 +784,21 @@ fn score_memory(scores: &mut IndexMap<String, Score>, user_input_lower: &str) {
             record(scores, "memory_request", CONF_MEMORY, None, None);
         }
     }
+}
+
+/// Casual chit-chat with Pytalon itself, not a request for a lesson.
+fn score_small_talk(scores: &mut IndexMap<String, Score>, user_input_lower: &str) {
+    let teach_marker = TEACH_REQUEST_MARKERS
+        .iter()
+        .any(|marker| user_input_lower.contains(marker));
+    let plain_chat = SMALL_TALK_PATTERNS
+        .iter()
+        .any(|pattern| user_input_lower.contains(pattern));
+    if teach_marker || !plain_chat {
+        return;
+    }
+    let reply = build_small_talk_reply(user_input_lower, &learner_name());
+    record(scores, "small_talk", CONF_SMALL_TALK, None, Some(reply));
 }
 
 /// Let a stronger real intent win over a bare topic or social opener.
@@ -869,6 +930,7 @@ pub fn detect_conversation_intent(user_input: &str, profile: Option<&Traits>) ->
     score_question(&mut scores, &user_input_lower);
     score_recovery_intents(&mut scores, &user_input_lower);
     score_memory(&mut scores, &user_input_lower);
+    score_small_talk(&mut scores, &user_input_lower);
 
     // Boost help when several help signals fire together.
     if help_from_beginner && help_from_patterns {
@@ -927,5 +989,51 @@ pub fn detect_conversation_intent(user_input: &str, profile: Option<&Traits>) ->
         intent: recovery.intent.clone(),
         recovery: Some(recovery),
         ..Default::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn casual_remark_is_not_a_topic_request() {
+        let (score, topic) = check_topic_request("anything new from you?");
+        assert!(
+            topic.is_none(),
+            "unexpected topic {topic:?} (score {score})"
+        );
+    }
+
+    #[test]
+    fn a_real_lesson_ask_still_matches_a_topic() {
+        let (_score, topic) = check_topic_request("conditional statements");
+        assert!(topic.is_some());
+    }
+
+    #[test]
+    fn casual_chat_routes_to_small_talk() {
+        let intent = detect_conversation_intent("anything new from you?", None);
+        assert_eq!(intent.intent, "small_talk");
+    }
+
+    #[test]
+    fn stray_slash_reads_like_a_typo_not_a_topic() {
+        // `hello/` must be read the same as `hello` (greeting), not slip into
+        // the "Hello World" lesson topic.
+        let (score, topic) = check_topic_request("hello/");
+        assert!(
+            topic.is_none(),
+            "unexpected topic {topic:?} (score {score})"
+        );
+        let intent = detect_conversation_intent("hello/", None);
+        assert_eq!(intent.intent, "greeting");
+    }
+
+    #[test]
+    fn trailing_slash_small_talk_matches_the_clean_form() {
+        // A stray slash after a finished statement should not change routing.
+        let intent = detect_conversation_intent("anything new from you/", None);
+        assert_eq!(intent.intent, "small_talk");
     }
 }

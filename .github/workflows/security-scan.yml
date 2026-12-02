@@ -1,9 +1,5 @@
 name: Security Scanning
 
-permissions:
-  contents: read
-  security-events: write
-
 on:
   push:
     branches: [ main, develop ]
@@ -11,56 +7,95 @@ on:
     branches: [ main, develop ]
   schedule:
     - cron: '0 0 * * 0'
+  workflow_dispatch:
+
+# One run per ref; cancel superseded pull-request runs to save CI minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
-  # 1. Trivy - Container & FS Scanner
+  # 1. Trivy - filesystem scan (vulnerabilities, secrets, misconfigurations).
   trivy:
+    name: Trivy filesystem scan
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
-      security-events: write
       contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@v4
       - name: Run Trivy
-        uses: aquasecurity/trivy-action@master
+        # Pinned on purpose: this action has been published through floating refs
+        # before and trivy itself was compromised in 2026, so never use @master.
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          format: 'sarif'
-          output: 'trivy-results.sarif'
-          severity: 'CRITICAL,HIGH'
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
       - name: Upload Trivy results
+        if: always()
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: 'trivy-results.sarif'
+          sarif_file: trivy-results.sarif
+          category: trivy
 
-  # 3. Semgrep - Fixed deprecated action path
+  # 2. Semgrep - static analysis. The `semgrep/semgrep-action@v1` wrapper is
+  # deprecated and dragged in an unsupported image, so run the official pinned
+  # container directly and publish its SARIF instead.
   semgrep:
+    name: Semgrep static analysis
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@v4
-      - name: Semgrep Scan
-        uses: semgrep/semgrep-action@v1
+      - name: Run Semgrep
+        run: |
+          docker run --rm \
+            -v "$PWD:/src" -w /src \
+            semgrep/semgrep:1.187.0 \
+            semgrep scan --config p/security-audit --sarif --output semgrep.sarif
+      - name: Upload Semgrep results
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
         with:
-          config: p/security-audit
-        continue-on-error: true 
+          sarif_file: semgrep.sarif
+          category: semgrep
 
-  # 4. Actionlint - Workflows linting
+  # 3. Actionlint - lints the workflow files themselves.
   actionlint:
+    name: Lint workflows
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - uses: reviewdog/action-actionlint@v1
         with:
-          reporter: github-pr-review
+          reporter: github-pr-check
           level: error
 
-  # 5. OSV Scanner - Dependency vulnerabilities
+  # 4. OSV-Scanner - dependency vulnerabilities via the official reusable
+  # workflow (keeps the scanning and SARIF upload in one maintained place).
   osv-scanner:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install and Run OSV-Scanner CLI
-        run: |
-          curl -sSfL https://raw.githubusercontent.com/google/osv-scanner/main/scripts/bootstrap.sh | sh -s -- -b /usr/local/bin
-          osv-scanner -r . || true
+    name: OSV dependency scan
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1
+    with:
+      scan-args: |-
+        --recursive
+        ./

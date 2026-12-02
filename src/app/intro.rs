@@ -196,6 +196,18 @@ fn dispatch_intent(
             console::say("\n🤖 Pick a topic to practice — type 'show topics' or a topic name.");
             Action::Continue
         }
+        "small_talk" => {
+            let reply = match intent.answer.as_deref() {
+                Some(answer) => answer.to_string(),
+                None => intent
+                    .recovery
+                    .as_ref()
+                    .map(render_recovery)
+                    .unwrap_or_else(|| "\n🤖 I'm here! What's on your mind?".to_string()),
+            };
+            reply_and_remember(&reply);
+            Action::Continue
+        }
         _ => {
             if let Some(recovery) = &intent.recovery {
                 if !recovery.text.as_deref().unwrap_or("").is_empty() || !recovery.kind.is_empty() {

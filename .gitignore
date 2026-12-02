@@ -35,8 +35,30 @@ Desktop.ini
 # Pytalon: never commit learner personal data
 Pytalon_Memory/store/
 
+# CodeQL / security scan artifacts
+*.sarif
+results.sarif
+codeql-results/
+.codeql/
+
+# Rust coverage output
+*.profraw
+*.profdata
+/coverage/
+/coverage_report/
+
+# Local linter output
+clippy_out.txt
+
 # Editor settings
 .idea/
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# Foreign editor / agent tool artifacts (never part of this project)
+.cursor/
+.opencode/
+.kilo/
+.gk/
+.mimocode-project-id

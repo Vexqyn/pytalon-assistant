@@ -6,7 +6,8 @@ use std::collections::VecDeque;
 
 use crate::static_database as data;
 use crate::static_database::small_talk::{
-    COMMON_WORDS, GIBBERISH_REPLIES, SLANG_WORDS, SMALL_TALK_REACTIONS,
+    COMMON_WORDS, GIBBERISH_REPLIES, SLANG_WORDS, SMALL_TALK_KINDS, SMALL_TALK_REACTIONS,
+    SMALL_TALK_SLOTS, SM_MOOD_EMOJI, SM_TOUCH,
 };
 use crate::static_database::validator_settings::MIN_OVERLAP;
 
@@ -66,24 +67,6 @@ pub fn assistant_reply(text: &str) {
     }
     crate::console::say(&format!("\n🤖 {}", clean));
     crate::console::flush();
-}
-
-/// Pick a reply variant by content + rotating salt, skipping repeats.
-pub fn pick_reply_variant(variants: &[&str], text: &str, salt: u32) -> String {
-    let counter = REPLY_COUNTER.with(|value| {
-        let mut value = value.borrow_mut();
-        *value += 1;
-        *value
-    });
-    let key = format!("{}|{}|{}", text, salt, counter);
-    let mut index = (crc32(key.as_bytes()) as usize) % variants.len();
-    let mut reply = variants[index].to_string();
-    if reply_in_history(&reply) {
-        index = (index + 1) % variants.len();
-        reply = variants[index].to_string();
-    }
-    reply_history_push(&reply);
-    reply
 }
 
 pub fn crc32(bytes: &[u8]) -> u32 {
@@ -262,7 +245,11 @@ fn join_pair(pair: (&str, Option<&str>)) -> String {
 
 fn small_talk_reply(mood: &str, text: &str) -> String {
     let pairs = small_talk_pairs(mood);
-    let key = format!("{}|{}", mood, shrink_stretched(text));
+    // Key the reply on the message's core meaning: a leading filler word ("so",
+    // "well", "hey", ...) is dropped, so a casual opener like
+    // "so, anything new from you?" reacts to the same entry as
+    // "anything new from you?".
+    let key = format!("{}|{}", mood, small_talk_core(text));
     let mut index = (crc32(key.as_bytes()) as usize) % pairs.len();
     let mut reply = join_pair(pairs[index]);
 
@@ -275,45 +262,142 @@ fn small_talk_reply(mood: &str, text: &str) -> String {
     reply
 }
 
+/// The message as the small-talk engine keys on it: lowercased and shrunk, with
+/// any leading filler words stripped so an opener does not change the reply.
+fn small_talk_core(text: &str) -> String {
+    let shrunk = shrink_stretched(text);
+    let words: Vec<&str> = shrunk.split_whitespace().collect();
+    let start = words
+        .iter()
+        .position(|word| !data::topic_matching::FILLER_WORDS.contains(&clean_token(word)))
+        .unwrap_or(0);
+    words[start..].join(" ")
+}
+
+/// Trim stray punctuation from a token's ends so a typo like `hello/` is read
+/// the same as `hello`. Inner apostrophes are kept (`don't`).
+pub(crate) fn clean_token(word: &str) -> &str {
+    word.trim_matches(|ch: char| !ch.is_alphanumeric() && ch != '\'')
+}
+
 fn tokens_of(text: &str) -> Vec<String> {
     shrink_stretched(text)
         .split_whitespace()
-        .map(|word| {
-            word.trim_matches(|ch: char| "!?.,'\"".contains(ch))
-                .to_string()
-        })
+        .map(clean_token)
         .filter(|word| !word.is_empty())
+        .map(str::to_string)
         .collect()
 }
 
-/// Build one natural small-talk reply from static parts.
-pub fn build_small_talk_reply(text: &str, name: &str) -> String {
-    REPLY_COUNTER.with(|value| *value.borrow_mut() += 1);
+fn next_turn() -> u64 {
+    REPLY_COUNTER.with(|value| {
+        let mut value = value.borrow_mut();
+        *value += 1;
+        *value
+    })
+}
 
-    let original = text;
-    let tokens = tokens_of(original);
+/// The message as the kind detector reads it: lowercased, un-stretched and
+/// stripped of stray punctuation.
+fn small_talk_norm(text: &str) -> String {
+    tokens_of(text).join(" ")
+}
 
-    let emotion = super::behavior::read_emoji_emotion(original);
-    let mut mood: Option<&str> = None;
+/// The small-talk kind a message is asking about, if it matches a known one.
+fn detect_small_talk_kind(norm: &str) -> Option<&'static str> {
+    SMALL_TALK_KINDS
+        .iter()
+        .find(|(_, phrases)| phrases.iter().any(|phrase| norm.contains(phrase)))
+        .map(|(kind, _)| *kind)
+}
 
-    if let Some(emotion) = &emotion {
-        mood = Some(
-            data::lookup(EMOTION_MOODS, emotion.as_str())
-                .copied()
-                .unwrap_or("casual"),
-        );
-    } else if tokens
+/// The mood to react with, read from an emoji, slang, or a trailing question.
+fn mood_for(text: &str, tokens: &[String], emotion: Option<&str>) -> &'static str {
+    if let Some(emotion) = emotion {
+        return data::lookup(EMOTION_MOODS, emotion)
+            .copied()
+            .unwrap_or("casual");
+    }
+    if tokens
         .iter()
         .any(|token| SLANG_WORDS.contains(&token.as_str()))
     {
-        mood = Some("casual");
-    } else if original.trim().ends_with('?') {
-        mood = Some("question");
+        return "casual";
     }
+    if text.trim().ends_with('?') {
+        return "question";
+    }
+    ""
+}
 
-    let mut mood = mood.unwrap_or("");
+/// The emoji that echoes a mood back to the learner.
+fn mood_emoji(mood: &str) -> &'static str {
+    data::lookup(SM_MOOD_EMOJI, mood).copied().unwrap_or("😄")
+}
+
+fn slots_for(kind: &str) -> Option<(&'static [&'static str], &'static [&'static str])> {
+    SMALL_TALK_SLOTS
+        .iter()
+        .find(|(name, _, _)| *name == kind)
+        .map(|(_, states, asks)| (*states, *asks))
+}
+
+/// Pick one fragment, keyed by slot and turn so repeated turns stay varied.
+fn pick<'a>(pool: &'a [&'a str], key: &str, salt: u64) -> &'a str {
+    let index = (crc32(format!("{key}|{salt}").as_bytes()) as usize) % pool.len();
+    pool[index]
+}
+
+/// Assemble one reply from slots: a status that answers the message, an
+/// occasional personal touch, and a question handed back.
+fn assemble_reply(states: &[&str], asks: &[&str], kind: &str, salt: u64, emoji: &str) -> String {
+    let mut sentences = vec![pick(states, &format!("{kind}|status"), salt).to_string()];
+    if salt.is_multiple_of(3) {
+        sentences.push(pick(SM_TOUCH, &format!("{kind}|touch"), salt).to_string());
+    }
+    let mut reply = sentences.join(". ");
+    if !asks.is_empty() {
+        reply.push_str(". ");
+        reply.push_str(pick(asks, &format!("{kind}|ask"), salt));
+    }
+    if !emoji.is_empty() {
+        reply.push(' ');
+        reply.push_str(emoji);
+    }
+    reply
+}
+
+/// Answer a recognised small-talk kind by composing fragments, recombining
+/// until the result has not just been said.
+fn compose_reply(kind: &str, turn: u64, name: &str, emoji: &str) -> String {
+    let Some((states, asks)) = slots_for(kind) else {
+        return fill_reply_template(
+            "I'm listening, $name. 😄 what's on your mind?",
+            name,
+            "",
+            "",
+        );
+    };
+
+    let mut filled = String::new();
+    for salt in (turn..).take(8) {
+        let draft = assemble_reply(states, asks, kind, salt, emoji);
+        filled = fill_reply_template(&draft, name, "", "");
+        if !reply_in_history(&filled) {
+            break;
+        }
+    }
+    reply_history_push(&filled);
+    filled
+}
+
+/// React to a message whose kind we don't recognise: emoji, slang, laughter,
+/// gibberish, or a bare question that isn't one of the known small-talk ones.
+fn build_reaction_reply(text: &str, tokens: &[String], name: &str) -> String {
+    let emotion = super::behavior::read_emoji_emotion(text);
+    let mut mood = mood_for(text, tokens, emotion.as_deref());
     if mood.is_empty() || data::lookup(SMALL_TALK_REACTIONS, mood).is_none() {
-        mood = if is_gibberish(original) {
+        mood = if is_gibberish(text) {
             "gibberish"
         } else {
             "casual"
@@ -326,7 +410,6 @@ pub fn build_small_talk_reply(text: &str, name: &str) -> String {
             .find(|reply| reply.to_lowercase().contains("keyboard"))
             .copied()
             .unwrap_or(GIBBERISH_REPLIES[0]);
-        let _ignored = pick_reply_variant(GIBBERISH_REPLIES, original, 7);
         return fill_reply_template(keyboard_reply, name, "", "");
     }
 
@@ -354,7 +437,7 @@ pub fn build_small_talk_reply(text: &str, name: &str) -> String {
         }
     }
 
-    let reply = small_talk_reply(mood, original);
+    let reply = small_talk_reply(mood, text);
 
     if mood == "laughter" {
         for pair in small_talk_pairs("laughter") {
@@ -365,6 +448,33 @@ pub fn build_small_talk_reply(text: &str, name: &str) -> String {
     }
 
     fill_reply_template(&reply, name, "", "")
+}
+
+/// Build one natural small-talk reply.
+///
+/// A message that asks a real small-talk question — "how are you", "anything
+/// new", "what's up" — is answered from fragments (a status, sometimes a
+/// personal note, and a question back) so it reads as a reply rather than one
+/// canned line. Anything else falls back to reacting to its tone.
+pub fn build_small_talk_reply(text: &str, name: &str) -> String {
+    let turn = next_turn();
+    let tokens = tokens_of(text);
+    let norm = small_talk_norm(text);
+    let emotion = super::behavior::read_emoji_emotion(text);
+    let mood = mood_for(text, &tokens, emotion.as_deref());
+    let emoji = if emotion.is_some() {
+        mood_emoji(if mood.is_empty() { "casual" } else { mood })
+    } else {
+        ""
+    };
+
+    if let Some(kind) = detect_small_talk_kind(&norm) {
+        return compose_reply(kind, turn, name, emoji);
+    }
+    if mood == "question" {
+        return compose_reply("question", turn, name, emoji);
+    }
+    build_reaction_reply(text, &tokens, name)
 }
 
 fn single_negations() -> Vec<&'static str> {
@@ -431,16 +541,24 @@ pub fn smart_detection(s1: &str, s2: &str) -> f64 {
         return 1.0;
     }
 
-    let mut best = matching::ratio(&s1, &s2);
+    // difflib's ratio misses small typos on short strings; scirs2-text's pure
+    // edit-distance similarity catches them, so take the better of the two.
+    let mut best = matching::ratio(&s1, &s2).max(
+        scirs2_text::text_similarity::edit_distance_similarity(&s1, &s2),
+    );
 
     for word in &words1 {
-        let score = matching::ratio(word, &s2);
+        let score = matching::ratio(word, &s2).max(
+            scirs2_text::text_similarity::edit_distance_similarity(word, &s2),
+        );
         if score > best {
             best = score;
         }
     }
     for word in &words2 {
-        let score = matching::ratio(word, &s1);
+        let score = matching::ratio(word, &s1).max(
+            scirs2_text::text_similarity::edit_distance_similarity(word, &s1),
+        );
         if score > best {
             best = score;
         }
@@ -575,4 +693,65 @@ pub fn py_round(value: f64, digits: u32) -> f64 {
         scaled.round()
     };
     rounded / factor
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn small_talk_core_ignores_a_leading_filler() {
+        // A casual opener like "so," must not change which reply is chosen.
+        assert_eq!(
+            small_talk_core("so, anything new from you?"),
+            small_talk_core("anything new from you?")
+        );
+    }
+
+    #[test]
+    fn openers_do_not_hide_the_small_talk_kind() {
+        // A leading filler must not stop the message being read as "anything new".
+        assert_eq!(
+            detect_small_talk_kind(&small_talk_norm("so, anything new from you?")),
+            Some("anything_new")
+        );
+        assert_eq!(
+            detect_small_talk_kind(&small_talk_norm("well, anything new from you?")),
+            Some("anything_new")
+        );
+    }
+
+    #[test]
+    fn small_talk_questions_get_a_composed_answer() {
+        // "anything new from you?" is answered with a sentence, not dropped into
+        // the terse canned "question" reaction.
+        let reply = build_small_talk_reply("anything new from you?", "there");
+        assert!(
+            reply.contains('.'),
+            "expected a composed reply, got {reply:?}"
+        );
+        assert!(
+            !reply.to_lowercase().contains("good question"),
+            "should not fall into the question bucket: {reply:?}"
+        );
+    }
+
+    #[test]
+    fn small_talk_answers_are_composed_from_the_pool() {
+        // The answer asks a question back, drawn from the kind's own pool.
+        let reply = build_small_talk_reply("anything new from you?", "there");
+        let (_, asks) = slots_for("anything_new").expect("anything_new slots");
+        assert!(
+            asks.iter().any(|ask| reply.contains(ask)),
+            "expected a question from the pool back, got {reply:?}"
+        );
+    }
+
+    #[test]
+    fn small_talk_stays_varied_across_turns() {
+        let replies: std::collections::HashSet<String> = (0..6)
+            .map(|_| build_small_talk_reply("how are you?", "there"))
+            .collect();
+        assert!(replies.len() > 1, "expected variety, got {replies:?}");
+    }
 }

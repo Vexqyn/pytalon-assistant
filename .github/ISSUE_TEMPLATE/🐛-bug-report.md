@@ -46,7 +46,7 @@ Paste your error message here
 
 Help us understand where the bug is happening:
 
-- **Python Version:** *(e.g., 3.12, 3.13, 3.14)*
+- **Rust Version:** *(output of `rustc --version`, e.g. 1.100.1)*
 - **OS:** *(e.g., Windows 11, macOS, Ubuntu)*
 - **Terminal:** *(e.g., Command Prompt, PowerShell, VS Code Terminal, macOS Terminal)*
 

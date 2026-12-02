@@ -380,6 +380,34 @@ pub static MEMORY_REQUEST_PATTERNS: &'static [&'static str] = &[
     "how do you protect my privacy",
 ];
 
+/// Name-only questions: answer with just the name, never the whole profile.
+pub static MEMORY_NAME_PATTERNS: &'static [&'static str] = &[
+    "what is my name",
+    "whats my name",
+    "what's my name",
+    "what am i called",
+    "what do you call me",
+    "what do u call me",
+    "what are you calling me",
+    "what name do you have for me",
+    "what name do you use for me",
+    "say my name",
+    "say my name from memory",
+    "my name please",
+    "name please",
+    "tell me my name",
+    "remind me my name",
+    "remind me of my name",
+    "do you remember my name",
+    "do you know my name",
+    "do u know my name",
+    "you know my name",
+    "whats my username",
+    "what's my username",
+    "what is my username",
+    "my username please",
+];
+
 pub static MEMORY_SUMMARY_PATTERNS: &'static [&'static str] = &[
     "summarize my memory",
     "summarize my progress",

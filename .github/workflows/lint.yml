@@ -1,0 +1,49 @@
+name: Lint
+
+on:
+  # Runs on every push (i.e. every commit that reaches GitHub) and on every
+  # pull request, so style and syntax problems are caught before review.
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+# One run per ref; cancel superseded pull-request runs to save CI minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    name: Formatting, clippy & syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      # 1. Formatting: fails if the code is not exactly what `cargo fmt` writes.
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      # 2. Lints: every clippy warning is treated as an error.
+      - name: Run clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      # 3. Syntax and type errors: the whole crate (and its tests) must compile.
+      - name: Check compilation
+        run: cargo check --all-targets --locked

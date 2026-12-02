@@ -5,24 +5,48 @@ on:
     branches: [ main, develop ]
   pull_request:
     branches: [ main, develop ]
+  workflow_dispatch:
+
+# One run per ref; cancel superseded pull-request runs to save CI minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
 jobs:
+  # Formatting, clippy and syntax checks live in `lint.yml`; this job proves the
+  # crate actually builds and its tests pass.
   build-and-test:
+    name: Build & test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
-      - name: Lint
-        run: cargo clippy --all-targets -- -D warnings
       - name: Build
         run: cargo build --locked
       - name: Test
         run: cargo test --locked
+
+  # Checks Cargo.lock against the RustSec advisory database (RUSTSEC-*).
+  security-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Audit dependencies
+        run: cargo audit

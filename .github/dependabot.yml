@@ -17,7 +17,6 @@ updates:
         exclude-patterns:
           - "actions/checkout"
           - "actions/dependency-review-action"
-          - "actions/setup-python"
         update-types:
           - "minor"
           - "patch"
@@ -26,12 +25,25 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "actions/dependency-review-action"
         update-types: ["version-update:semver-major"]
-      - dependency-name: "actions/setup-python"
-        update-types: ["version-update:semver-major"]
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
       - "github-actions"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Karachi"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+      - "rust"
     commit-message:
       prefix: "chore"
       include: "scope"

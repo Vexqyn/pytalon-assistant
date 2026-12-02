@@ -14,5 +14,4 @@ pub fn announce_switch(topic: &str) {
 }
 
 /// The opening line of the "paused" message, shared by the three defer paths.
-pub const DEFER_OPENING: &str =
-    "\n🤖 No problem! Take your time — I'll be here when you're ready.";
+pub const DEFER_OPENING: &str = "\n🤖 No problem! Take your time — I'll be here when you're ready.";

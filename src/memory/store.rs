@@ -260,7 +260,12 @@ pub fn try_extract_rename(user_text: &str) -> Option<String> {
     }
     for prefix in _RENAME_PREFIXES {
         if let Some(rest) = text.strip_prefix(prefix) {
-            let rest = rest.trim_matches(|ch: char| " ?!.".contains(ch)).trim();
+            // Strip stray characters around the name (a loose slash, quotes,
+            // etc.) while keeping the letters, apostrophe, hyphen, space and
+            // period that names may legitimately contain.
+            let rest = rest
+                .trim_matches(|ch: char| !(ch.is_alphanumeric() || "'- .".contains(ch)))
+                .trim();
             if rest.is_empty() {
                 return None;
             }
@@ -1358,6 +1363,35 @@ fn normalize_words(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Reply when the learner asked only for their name (never the whole profile).
+fn memory_name_reply(user_text: &str) -> Option<String> {
+    let lowered = user_text.to_lowercase();
+    if !data::memory_patterns::MEMORY_NAME_PATTERNS
+        .iter()
+        .any(|phrase| lowered.contains(phrase))
+    {
+        return None;
+    }
+    let profile = load_profile();
+    let name = profile
+        .get("display_name")
+        .and_then(|value| value.as_str())
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            profile
+                .get("name")
+                .and_then(|value| value.as_str())
+                .filter(|value| !value.is_empty())
+        });
+    Some(match name {
+        Some(name) => format!("Your name is {}.", name),
+        None => {
+            "I don't have your name saved yet. Just say \"call me <your name>\" and I'll remember it."
+                .to_string()
+        }
+    })
+}
+
 /// Answer any "what do you remember?" style question.
 pub fn handle_memory_ask(user_text: &str) {
     let text = user_text.trim();
@@ -1371,6 +1405,11 @@ pub fn handle_memory_ask(user_text: &str) {
         console::say(&format!("\n{}", message));
         console::say("💬 Ask me \"what do you remember?\" anytime to see your profile.");
         console::say(_EXPORT_OFFER_LINE);
+        return;
+    }
+
+    if let Some(reply) = memory_name_reply(text) {
+        console::say(&format!("\n🤖 {}", reply));
         return;
     }
 
@@ -1429,4 +1468,21 @@ pub fn handle_memory_ask(user_text: &str) {
         "human"
     };
     console::say(&format_memory_summary(style));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn name_question_gets_a_direct_reply() {
+        assert!(memory_name_reply("what is my name?").is_some());
+        assert!(memory_name_reply("what's my name").is_some());
+    }
+
+    #[test]
+    fn full_profile_request_is_not_name_only() {
+        assert!(memory_name_reply("what do you remember?").is_none());
+        assert!(memory_name_reply("show my profile").is_none());
+    }
 }
