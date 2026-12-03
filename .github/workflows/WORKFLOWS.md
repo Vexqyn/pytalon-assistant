@@ -53,6 +53,46 @@ the checks will run.
 
 ---
 
+## Branch protection setup (fixes Code-Review & Branch-Protection alerts)
+
+OpenSSF Scorecard flags two High-severity alerts when the `main` branch is
+unprotected and no pull request reviews are required. Both are fixed together
+in the same settings page.
+
+### Steps — GitHub UI
+
+1. Go to **Settings → Branches** in the repository.
+2. Under *Branch protection rules*, click **Add branch protection rule**.
+3. In *Branch name pattern*, type `main`.
+4. Turn on the following options:
+
+   | Setting | Why it matters |
+   | --- | --- |
+   | **Require a pull request before merging** | Stops direct pushes to `main`. Every change goes through a PR. |
+   | → **Required approvals: 1** | At least one person must review and approve the PR before it can merge. |
+   | → **Require review from Code Owners** | The `CODEOWNERS` file decides who reviews what. |
+   | **Require status checks to pass before merging** | CI must pass before the PR can merge. |
+   | → **Require branches to be up to date** | The PR is tested against the latest `main`, not a stale copy. |
+   | → Select these required checks: **Lint**, **Build & test**, **CodeQL** | These are the names used by the workflows above. |
+   | **Do not allow bypassing the above settings** | Admins follow the same rules as everyone else. |
+   | **Restrict who can force push** → **Nobody** | History cannot be overwritten. |
+   | **Restrict who can delete this branch** → **Nobody** | The branch cannot be deleted. |
+
+5. Click **Create** (or **Save changes**).
+
+### What this fixes
+
+- **Code-Review #56** — every changeset now requires at least one approval on a
+  pull request before it lands on `main`.
+- **Branch-Protection #27** — `main` is now protected against force pushes,
+  deletion, and direct pushes. Status checks must pass before a merge.
+
+> If you ever need to merge urgently and are the only contributor, you can
+> still open a PR and self-approve it. The protection rule ensures the workflow
+> is followed, even if the reviewer is the same person.
+
+---
+
 ## What each workflow does
 
 ### Lint — `lint.yml`

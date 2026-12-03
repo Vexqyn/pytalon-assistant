@@ -1,0 +1,8 @@
+# CODEOWNERS — who should review changes to each part of Pytalon.
+#
+# GitHub reads this file when branch protection requires "code owner review".
+# Every pull request that touches a path below will automatically request a
+# review from the listed owner before it can merge.
+
+# The whole repository
+* @acubura
