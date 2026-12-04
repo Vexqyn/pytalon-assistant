@@ -53,43 +53,29 @@ the checks will run.
 
 ---
 
-## Branch protection setup (fixes Code-Review & Branch-Protection alerts)
+## Understanding Scorecard's Branch-Protection result
 
-OpenSSF Scorecard flags two High-severity alerts when the `main` branch is
-unprotected and no pull request reviews are required. Both are fixed together
-in the same settings page.
+The Scorecard workflow publishes its SARIF results to **Security → Code
+scanning** and saves the SARIF as a short-lived workflow artifact. It reads
+active repository rulesets for this public repository without a PAT. A
+fine-grained PAT is optional for other cases, such as reading classic branch
+protection settings; it is not required for this ruleset.
 
-### Steps — GitHub UI
+The Branch-Protection check scores the protections it can observe, not merely
+whether a ruleset exists. For example, bypass actors are counted as a bypass
+even when they are repository or organization administrators. Review count,
+stale-review dismissal, code-owner review, approval of the latest push, and
+up-to-date status checks also affect the score. If those bypasses or settings
+are intentional, their corresponding warnings are expected; they do not mean
+the ruleset is missing or unreadable.
 
-1. Go to **Settings → Branches** in the repository.
-2. Under *Branch protection rules*, click **Add branch protection rule**.
-3. In *Branch name pattern*, type `main`.
-4. Turn on the following options:
+The separate Code-Review check examines recent commits (about 30) for human
+review and can remain low after direct pushes. Self-reviews and automated
+reviews do not establish independent human review.
 
-   | Setting | Why it matters |
-   | --- | --- |
-   | **Require a pull request before merging** | Stops direct pushes to `main`. Every change goes through a PR. |
-   | → **Required approvals: 1** | At least one person must review and approve the PR before it can merge. |
-   | → **Require review from Code Owners** | The `CODEOWNERS` file decides who reviews what. |
-   | **Require status checks to pass before merging** | CI must pass before the PR can merge. |
-   | → **Require branches to be up to date** | The PR is tested against the latest `main`, not a stale copy. |
-   | → Select these required checks: **Lint**, **Build & test**, **CodeQL** | These are the names used by the workflows above. |
-   | **Do not allow bypassing the above settings** | Admins follow the same rules as everyone else. |
-   | **Restrict who can force push** → **Nobody** | History cannot be overwritten. |
-   | **Restrict who can delete this branch** → **Nobody** | The branch cannot be deleted. |
-
-5. Click **Create** (or **Save changes**).
-
-### What this fixes
-
-- **Code-Review #56** — every changeset now requires at least one approval on a
-  pull request before it lands on `main`.
-- **Branch-Protection #27** — `main` is now protected against force pushes,
-  deletion, and direct pushes. Status checks must pass before a merge.
-
-> If you ever need to merge urgently and are the only contributor, you can
-> still open a PR and self-approve it. The protection rule ensures the workflow
-> is followed, even if the reviewer is the same person.
+Use **Actions → Scorecard Supply-Chain Security → Run workflow** to request a
+fresh scan manually. The workflow also runs on pushes to the default branch
+and on its weekly schedule.
 
 ---
 
