@@ -57,9 +57,8 @@ the checks will run.
 
 The Scorecard workflow publishes its SARIF results to **Security → Code
 scanning** and saves the SARIF as a short-lived workflow artifact. It reads
-active repository rulesets for this public repository without a PAT. A
-fine-grained PAT is optional for other cases, such as reading classic branch
-protection settings; it is not required for this ruleset.
+active repository rulesets for this public repository using the built-in
+`GITHUB_TOKEN`. No additional tokens or secrets are required.
 
 The Branch-Protection check scores the protections it can observe, not merely
 whether a ruleset exists. For example, bypass actors are counted as a bypass
