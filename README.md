@@ -27,6 +27,8 @@
 >
 >   👉 [**github.com/Vexqyn/pytalon-assistant/releases/tag/v2.3-Major-Flagship**](https://github.com/Vexqyn/pytalon-assistant/releases/tag/v2.3-Major-Flagship)
 
+<img width="1920" height="1080" alt="Pytalon Native Rust Dev Phase 2 3 01" src="https://github.com/user-attachments/assets/ca5dc634-64e8-445c-bfac-ea51df307123" />
+
 ---
 
 > ## 📢 LICENSE UPDATE — MIT → APACHE 2.0
@@ -41,7 +43,7 @@
 >
 > The full license text is available in the [LICENSE](LICENSE) file.
 
-<img width="1920" height="1080" alt="Pytalon Native Rust Dev Phase 2 3 01" src="https://github.com/user-attachments/assets/ca5dc634-64e8-445c-bfac-ea51df307123" />
+<img width="1920" height="1080" alt="Pytalon Assistant Apache 2 0 License" src="https://github.com/user-attachments/assets/8e459dbd-2e3a-47eb-a10b-e2907b0feec3" />
 
 ---
 
