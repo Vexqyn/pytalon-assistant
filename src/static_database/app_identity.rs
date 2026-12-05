@@ -11,7 +11,7 @@ pub static VERSION: &'static str = "2.3.01";
 
 pub static CATEGORY: &'static str = "Native Rust Development Phase";
 
-pub static DESCRIPTION: &'static str = "I'm a fully customizable, plugin-powered Python terminal assistant built to adapt to you.\n\n   - Extend, configure, and shape it your way. Dependency-free & rule-based. \n   - Transparent, and local-first & Non-AI, no cloud, no black boxes & MIT-licensed. \n   - Learn Python through hands-on practice tailored to your pace and learning style as plugin.";
+pub static DESCRIPTION: &'static str = "I'm a fully customizable, plugin-powered Python terminal assistant built to adapt to you.\n\n   - Extend, configure, and shape it your way. Dependency-free & rule-based. \n   - Transparent, and local-first & Non-AI, no cloud, no black boxes & Apache-2.0-licensed. \n   - Learn Python through hands-on practice tailored to your pace and learning style as plugin.";
 
 pub static TOPICS: &'static [(&'static str, &'static str)] = &[
     ("1", "Hello World"),

@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Rust-Pure%20Native%20Rust-orange?style=for-the-badge" alt="Pure Native Rust">
   <img src="https://img.shields.io/badge/Runtime-single%20binary-success?style=for-the-badge" alt="Single native binary">
   <img src="https://img.shields.io/badge/Interface-console-lightgrey?style=for-the-badge" alt="Console interface">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="MIT License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=for-the-badge" alt="Apache License 2.0"></a>
 </p>
 
 ---
@@ -26,6 +26,20 @@
 > - **Download the Python release — Pytalon 2.3, Major Flagship — here:**
 >
 >   👉 [**github.com/Vexqyn/pytalon-assistant/releases/tag/v2.3-Major-Flagship**](https://github.com/Vexqyn/pytalon-assistant/releases/tag/v2.3-Major-Flagship)
+
+---
+
+> ## 📢 LICENSE UPDATE — MIT → APACHE 2.0
+>
+> Pytalon Assistant has moved from the **MIT License** to the **Apache License, Version 2.0**.
+>
+> This change was made for two reasons:
+>
+> 1. **To protect Pytalon and its copyrights properly.** The Apache 2.0 license includes an explicit patent grant and clearer terms for redistribution, giving Pytalon stronger legal protection than MIT offered.
+>
+> 2. **To ensure proper credit.** The Apache 2.0 license requires modified files to carry prominent change notices and retains all attribution notices. This makes it harder for anyone to bury or hide the original creator and founder of Pytalon Assistant — **M. Qasim Farooqi (Acubura)**.
+>
+> The full license text is available in the [LICENSE](LICENSE) file.
 
 <img width="1920" height="1080" alt="Pytalon Native Rust Dev Phase 2 3 01" src="https://github.com/user-attachments/assets/ca5dc634-64e8-445c-bfac-ea51df307123" />
 
@@ -464,7 +478,7 @@ Pytalon keeps its dependency list deliberately small. If you propose a new crate
 
 ## 📜 License
 
-Pytalon is released under the [MIT License](LICENSE). Please read the license file for its full terms and attribution requirements.
+Pytalon is released under the [Apache License 2.0](LICENSE). Please read the license file for its full terms.
 
 ---
 
