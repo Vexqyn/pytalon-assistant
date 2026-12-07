@@ -28,6 +28,8 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Run Trivy
         # Pinned on purpose: this action has been published through floating refs
         # before and trivy itself was compromised in 2026, so never use @master.
@@ -39,7 +41,9 @@ jobs:
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
       - name: Upload Trivy results
-        if: always()
+        # Dependabot PRs may get a read-only token, so a failed upload must not fail the check.
+        if: ${{ !cancelled() && hashFiles('trivy-results.sarif') != '' }}
+        continue-on-error: ${{ github.actor == 'dependabot[bot]' }}
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: trivy-results.sarif
@@ -57,6 +61,8 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Run Semgrep
         run: |
           docker run --rm \
@@ -64,27 +70,30 @@ jobs:
             semgrep/semgrep:1.187.0 \
             semgrep scan --config p/security-audit --sarif --output semgrep.sarif
       - name: Upload Semgrep results
-        if: always()
+        if: ${{ !cancelled() && hashFiles('semgrep.sarif') != '' }}
+        continue-on-error: ${{ github.actor == 'dependabot[bot]' }}
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: semgrep.sarif
           category: semgrep
 
-  # 3. Actionlint - lints the workflow files themselves.
+  # 3. Actionlint - lints the workflow files themselves. Runs the official pinned
+  # image directly: no third-party action, and no write permissions needed.
   actionlint:
     name: Lint workflows
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
-      checks: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: reviewdog/action-actionlint@21b0d2b49e827194ccb5d015624c00b5a84c093b # v1
         with:
-          reporter: github-pr-check
-          level: error
+          persist-credentials: false
+      - name: Run actionlint
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo" --workdir /repo \
+            rhysd/actionlint:1.7.12 -color
 
   # 4. OSV-Scanner - dependency vulnerabilities via the official reusable
   # workflow (keeps the scanning and SARIF upload in one maintained place).
