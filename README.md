@@ -42,6 +42,12 @@
 > 2. **To ensure proper credit.** The Apache 2.0 license requires modified files to carry prominent change notices and retains all attribution notices. This makes it harder for anyone to bury or hide the original creator and founder of Pytalon Assistant — **M. Qasim Farooqi (Acubura)**.
 >
 > The full license text is available in the [LICENSE](LICENSE) file.
+>
+>Behind the scenes, I am cooking up a massive plan. I am pushing Pytalon to reach the absolute level of AI—as a fully functional, customizable, non-AI assistant built like a plugin. 
+>
+>It’s a huge engineering challenge, and hopefully, we’ll see a development version drop in this month or next early month of 2027.
+>
+>The future is open. The future is Pytalon. 🦀✨
 
 <img width="1920" height="1080" alt="Pytalon Assistant Apache 2 0 License" src="https://github.com/user-attachments/assets/8e459dbd-2e3a-47eb-a10b-e2907b0feec3" />
 
