@@ -6,6 +6,8 @@ on:
   pull_request:
     branches: [ main, develop ]
   workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'  # weekly audit, Mondays 06:00 UTC
 
 # One run per ref; cancel superseded pull-request runs to save CI minutes.
 concurrency:
@@ -24,10 +26,13 @@ jobs:
   # crate actually builds and its tests pass.
   build-and-test:
     name: Build & test
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Install Rust
         uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
@@ -46,9 +51,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Install cargo-audit
         uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2
         with:
-          tool: cargo-audit
+          tool: cargo-audit@0.22.1
       - name: Audit dependencies
         run: cargo audit
