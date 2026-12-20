@@ -53,6 +53,22 @@
 
 ---
 
+# Pytalon, Pytalon, Pytalon… 😭
+
+**Ahhh! You’re back again?** 🤗
+
+There’s a lot happening behind the scenes, and I’m taking my time with it—building **slowly, patiently, and with my whole heart** 🛠️💛
+
+> I want to make Pytalon something meaningful, not just rush it out the door.
+
+I hope **2027** is the year Pytalon truly finds its identity and shows you what it’s becoming ✨
+
+**See you soon!** 🦀
+
+---
+
+---
+
 ## 📚 Table of contents
 
 - [✨ What is Pytalon?](#-what-is-pytalon)
