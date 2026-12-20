@@ -53,7 +53,7 @@
 
 ---
 
-# Pytalon, Pytalon, Pytalon… 😭
+# Pytalon, Pytalon, Pytalon… 🫠
 
 **Ahhh! You’re back again?** 🤗
 
